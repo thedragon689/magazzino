@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
+import { useToast } from "../context/ToastContext";
 import { ordersApi, productsApi, suppliersApi, customersApi } from "../services/api";
 
 type OrderItemRow = { productId: string; quantity: number; unitPrice: string };
 
 export default function Orders() {
+  const toast = useToast();
+  const [invoiceOrderId, setInvoiceOrderId] = useState<string | null>(null);
   const [list, setList] = useState<Array<Record<string, unknown>>>([]);
   const [products, setProducts] = useState<Array<Record<string, unknown>>>([]);
   const [suppliers, setSuppliers] = useState<Array<Record<string, unknown>>>([]);
@@ -29,7 +32,16 @@ export default function Orders() {
     setLoading(true);
     ordersApi
       .list(params)
-      .then(setList)
+      .then((data) => {
+        setList(data);
+        const pending = data.filter(
+          (o: Record<string, unknown>) =>
+            (o.status as string) !== "FULFILLED" && (o.status as string) !== "CANCELLED"
+        );
+        if (pending.length > 0) {
+          toast.info(`${pending.length} ordine/i in attesa di evasione`);
+        }
+      })
       .catch((e) => setError(e instanceof Error ? e.message : "Errore"))
       .finally(() => setLoading(false));
   };
@@ -95,6 +107,7 @@ export default function Orders() {
         customerId: "",
         items: [{ productId: "", quantity: 1, unitPrice: "" }],
       });
+      toast.success("Ordine creato con successo");
       loadList();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Errore salvataggio");
@@ -312,6 +325,14 @@ export default function Orders() {
           </tbody>
         </table>
       </div>
+      {invoiceOrderId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto" onClick={() => setInvoiceOrderId(null)}>
+          <div className="card w-full max-w-2xl shadow-2xl my-8 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <InvoiceView orderId={invoiceOrderId} onClose={() => setInvoiceOrderId(null)} />
+          </div>
+        </div>
+      )}
+
       {list.length === 0 && (
         <p className="text-slate-500 text-center py-8">Nessun ordine.</p>
       )}

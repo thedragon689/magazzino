@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
+import { useToast } from "../context/ToastContext";
 import { movementsApi, warehousesApi, productsApi } from "../services/api";
 
 const REASON_LABELS: Record<string, string> = {
@@ -89,6 +90,7 @@ export default function Movements() {
         fromWarehouseId: "",
         toWarehouseId: "",
       });
+      toast.success("Movimento registrato con successo");
       loadList();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Errore salvataggio");

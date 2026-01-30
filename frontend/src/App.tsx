@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import Layout from "./components/Layout";
+import Toast from "./components/Toast";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
@@ -33,6 +34,7 @@ const routerFutureFlags = {
 export default function App() {
   return (
     <BrowserRouter future={routerFutureFlags}>
+      <Toast />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route

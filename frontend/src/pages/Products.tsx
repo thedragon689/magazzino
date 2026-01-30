@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
+import { useToast } from "../context/ToastContext";
 import { productsApi } from "../services/api";
 
 export default function Products() {
+  const toast = useToast();
   const [list, setList] = useState<Array<Record<string, unknown>>>([]);
   const [perPage, setPerPage] = useState(PER_PAGE_OPTIONS[1]);
   const [page, setPage] = useState(1);
@@ -48,6 +50,7 @@ export default function Products() {
       });
       setShowForm(false);
       setForm({ sku: "", name: "", description: "", category: "", unitOfMeasure: "pz", hasVariants: false });
+      toast.success("Prodotto inserito con successo");
       loadList();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Errore salvataggio");

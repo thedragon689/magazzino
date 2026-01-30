@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { stockApi, movementsApi, productsApi, warehousesApi } from "../services/api";
 
 export default function Dashboard() {
+  const toast = useToast();
   const [lowStock, setLowStock] = useState<Array<Record<string, unknown>>>([]);
   const [recentMovements, setRecentMovements] = useState<Array<Record<string, unknown>>>([]);
   const [counts, setCounts] = useState({ products: 0, warehouses: 0 });
@@ -23,6 +24,9 @@ export default function Dashboard() {
           setLowStock(low);
           setRecentMovements(movements);
           setCounts({ products: products.length, warehouses: warehouses.length });
+          if (low.length > 0) {
+            toast.info(`Attenzione: ${low.length} prodotti sotto scorta minima`);
+          }
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Errore caricamento");

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
+import { useToast } from "../context/ToastContext";
 import { suppliersApi } from "../services/api";
 
 export default function Suppliers() {
@@ -46,6 +47,7 @@ export default function Suppliers() {
       });
       setShowForm(false);
       setForm({ name: "", vatNumber: "", email: "", phone: "", address: "" });
+      toast.success("Fornitore inserito con successo");
       loadList();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Errore salvataggio");

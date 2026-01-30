@@ -14,6 +14,7 @@ const REASON_LABELS: Record<string, string> = {
 };
 
 export default function Stock() {
+  const toast = useToast();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const lowOnly =
@@ -74,6 +75,7 @@ export default function Stock() {
       });
       setShowForm(false);
       setForm({ warehouseId: "", productId: "", quantity: 1, reason: "PURCHASE" });
+      toast.success("Merce caricata con successo");
       loadList();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Errore salvataggio");

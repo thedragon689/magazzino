@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
+import { useToast } from "../context/ToastContext";
 import { warehousesApi } from "../services/api";
 
 export default function Warehouses() {
@@ -38,6 +39,7 @@ export default function Warehouses() {
       });
       setShowForm(false);
       setForm({ name: "", code: "", address: "" });
+      toast.success("Magazzino inserito con successo");
       loadList();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Errore salvataggio");
