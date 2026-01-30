@@ -1,0 +1,66 @@
+import type { Response } from "express";
+import type { AuthRequest } from "../middlewares/authMiddleware";
+import type { ProductService } from "../services/productService";
+
+function toProductResponse(row: { createdAt: Date; updatedAt: Date; [k: string]: unknown }) {
+  return {
+    ...row,
+    createdAt: (row.createdAt as Date).toISOString(),
+    updatedAt: (row.updatedAt as Date).toISOString(),
+  };
+}
+
+export function createProductController(productService: ProductService) {
+  return {
+    async list(req: AuthRequest, res: Response): Promise<void> {
+      const companyId = (req.query.companyId as string) ?? undefined;
+      const list = await productService.list(companyId || undefined);
+      res.json(list.map(toProductResponse));
+    },
+    async getById(req: AuthRequest, res: Response): Promise<void> {
+      const product = await productService.getById(req.params.id);
+      const out = toProductResponse(product);
+      if (Array.isArray((product as { variants?: unknown[] }).variants)) {
+        (out as { variants?: unknown[] }).variants = (product as { variants: unknown[] }).variants.map((v: { createdAt: Date; updatedAt: Date; [k: string]: unknown }) =>
+          ({ ...v, createdAt: v.createdAt.toISOString(), updatedAt: v.updatedAt.toISOString() })
+        );
+      }
+      res.json(out);
+    },
+    async create(req: AuthRequest, res: Response): Promise<void> {
+      const created = await productService.create(req.body, undefined);
+      res.status(201).json(toProductResponse(created));
+    },
+    async update(req: AuthRequest, res: Response): Promise<void> {
+      const updated = await productService.update(req.params.id, req.body);
+      res.json(toProductResponse(updated));
+    },
+    async delete(req: AuthRequest, res: Response): Promise<void> {
+      await productService.delete(req.params.id);
+      res.status(204).send();
+    },
+    async createVariant(req: AuthRequest, res: Response): Promise<void> {
+      const { productId } = req.params;
+      const { variantCode, barcode } = req.body;
+      const created = await productService.createVariant(productId, variantCode, barcode);
+      res.status(201).json({
+        ...created,
+        createdAt: created.createdAt.toISOString(),
+        updatedAt: created.updatedAt.toISOString(),
+      });
+    },
+    async updateVariant(req: AuthRequest, res: Response): Promise<void> {
+      const { productId, variantId } = req.params;
+      const updated = await productService.updateVariant(productId, variantId, req.body);
+      res.json({
+        ...updated,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+      });
+    },
+    async deleteVariant(req: AuthRequest, res: Response): Promise<void> {
+      await productService.deleteVariant(req.params.productId, req.params.variantId);
+      res.status(204).send();
+    },
+  };
+}
