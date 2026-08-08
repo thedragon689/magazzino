@@ -1,5 +1,5 @@
-import { eq, and, desc } from "drizzle-orm";
-import type { Db } from "../../config/db";
+import { eq, and, desc, inArray } from "drizzle-orm";
+import type { DbOrTx } from "../../config/db";
 import {
   orders,
   orderItems,
@@ -10,29 +10,53 @@ import {
 } from "../../db/schema";
 import type { NewOrder, NewOrderItem } from "../../db/schema";
 
-export function createOrderRepository(database: Db) {
+const FULFILLABLE_STATUSES = ["DRAFT", "CONFIRMED", "PARTIALLY_FULFILLED"] as const;
+
+export function createOrderRepository(database: DbOrTx) {
   return {
-    async findById(id: string) {
-      const [row] = await database.select().from(orders).where(eq(orders.id, id)).limit(1);
+    async findById(id: string, companyId: string) {
+      const [row] = await database
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, id), eq(orders.companyId, companyId)))
+        .limit(1);
       return row ?? null;
     },
 
-    async findAll(filters?: {
+    /** SELECT … FOR UPDATE — must run inside an open transaction. */
+    async findByIdForUpdate(id: string, companyId?: string) {
+      const where = companyId
+        ? and(eq(orders.id, id), eq(orders.companyId, companyId))
+        : eq(orders.id, id);
+      const [row] = await database.select().from(orders).where(where).limit(1).for("update");
+      return row ?? null;
+    },
+
+    async findAll(filters: {
+      companyId: string;
       type?: "PURCHASE" | "SALE";
       status?: string;
-      companyId?: string | null;
     }) {
-      const conditions = [];
-      if (filters?.type) conditions.push(eq(orders.type, filters.type));
-      if (filters?.status)
-        conditions.push(eq(orders.status, filters.status as "DRAFT" | "CONFIRMED" | "PARTIALLY_FULFILLED" | "FULFILLED" | "CANCELLED"));
-      if (filters?.companyId !== undefined) conditions.push(eq(orders.companyId, filters.companyId));
+      const conditions = [eq(orders.companyId, filters.companyId)];
+      if (filters.type) conditions.push(eq(orders.type, filters.type));
+      if (filters.status)
+        conditions.push(
+          eq(
+            orders.status,
+            filters.status as
+              | "DRAFT"
+              | "CONFIRMED"
+              | "PARTIALLY_FULFILLED"
+              | "FULFILLED"
+              | "CANCELLED"
+          )
+        );
 
-      const query = database.select().from(orders).orderBy(desc(orders.createdAt));
-      if (conditions.length > 0) {
-        return query.where(and(...conditions));
-      }
-      return query;
+      return database
+        .select()
+        .from(orders)
+        .where(and(...conditions))
+        .orderBy(desc(orders.createdAt));
     },
 
     async findItemsByOrderId(orderId: string) {
@@ -62,11 +86,27 @@ export function createOrderRepository(database: Db) {
       return inserted;
     },
 
-    async update(id: string, data: Partial<NewOrder>) {
+    async update(id: string, data: Partial<NewOrder>, companyId?: string) {
+      const where = companyId
+        ? and(eq(orders.id, id), eq(orders.companyId, companyId))
+        : eq(orders.id, id);
       const [updated] = await database
         .update(orders)
         .set({ ...data, updatedAt: new Date() })
-        .where(eq(orders.id, id))
+        .where(where)
+        .returning();
+      return updated ?? null;
+    },
+
+    /**
+     * Atomically set FULFILLED only if still fulfillable.
+     * Returns null if status was already FULFILLED/CANCELLED (or row missing).
+     */
+    async markFulfilledIfEligible(id: string) {
+      const [updated] = await database
+        .update(orders)
+        .set({ status: "FULFILLED", updatedAt: new Date() })
+        .where(and(eq(orders.id, id), inArray(orders.status, [...FULFILLABLE_STATUSES])))
         .returning();
       return updated ?? null;
     },
@@ -81,7 +121,7 @@ export function createOrderRepository(database: Db) {
       await database.delete(orderItems).where(eq(orderItems.orderId, orderId));
     },
 
-    async getOrderWithDetails(id: string) {
+    async getOrderWithDetails(id: string, companyId: string) {
       const [order] = await database
         .select({
           id: orders.id,
@@ -98,7 +138,7 @@ export function createOrderRepository(database: Db) {
         .from(orders)
         .leftJoin(suppliers, eq(orders.supplierId, suppliers.id))
         .leftJoin(customers, eq(orders.customerId, customers.id))
-        .where(eq(orders.id, id))
+        .where(and(eq(orders.id, id), eq(orders.companyId, companyId)))
         .limit(1);
       return order ?? null;
     },
@@ -106,3 +146,4 @@ export function createOrderRepository(database: Db) {
 }
 
 export type OrderRepository = ReturnType<typeof createOrderRepository>;
+export { FULFILLABLE_STATUSES };

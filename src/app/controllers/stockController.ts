@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../middlewares/authMiddleware";
 import type { StockService } from "../services/stockService";
+import { requireCompanyId } from "../utils/tenant";
 
 export function createStockController(stockService: StockService) {
   const toResp = (r: Record<string, unknown>) => {
@@ -11,21 +12,24 @@ export function createStockController(stockService: StockService) {
   };
   return {
     async getLevels(req: AuthRequest, res: Response): Promise<void> {
+      const companyId = requireCompanyId(req.user);
       const filters = {
         warehouseId: req.query.warehouseId as string | undefined,
         productId: req.query.productId as string | undefined,
         productVariantId: req.query.productVariantId as string | undefined,
       };
-      const list = await stockService.getLevels(filters);
+      const list = await stockService.getLevels(filters, companyId);
       res.json(list.map(toResp));
     },
     async getLowStock(req: AuthRequest, res: Response): Promise<void> {
+      const companyId = requireCompanyId(req.user);
       const warehouseId = req.query.warehouseId as string | undefined;
-      const list = await stockService.getLowStock(warehouseId);
+      const list = await stockService.getLowStock(companyId, warehouseId);
       res.json(list.map(toResp));
     },
     async getByWarehouse(req: AuthRequest, res: Response): Promise<void> {
-      const list = await stockService.getStockByWarehouse(req.params.warehouseId);
+      const companyId = requireCompanyId(req.user);
+      const list = await stockService.getStockByWarehouse(req.params.warehouseId, companyId);
       res.json(list.map(toResp));
     },
   };

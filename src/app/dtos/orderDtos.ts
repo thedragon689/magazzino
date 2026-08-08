@@ -9,12 +9,12 @@ export interface CreateOrderBody {
   type: "PURCHASE" | "SALE";
   supplierId?: string | null;
   customerId?: string | null;
-  companyId?: string | null;
   items: OrderItemInput[];
 }
 
 export interface UpdateOrderBody {
-  status?: "DRAFT" | "CONFIRMED" | "PARTIALLY_FULFILLED" | "FULFILLED" | "CANCELLED";
+  /** Solo CONFIRMED | CANCELLED da DRAFT. FULFILLED solo via POST /orders/:id/fulfill */
+  status?: "CONFIRMED" | "CANCELLED";
   supplierId?: string | null;
   customerId?: string | null;
   items?: OrderItemInput[];
@@ -40,7 +40,7 @@ export interface OrderResponse {
   status: string;
   supplierId: string | null;
   customerId: string | null;
-  companyId: string | null;
+  companyId: string;
   items?: OrderItemResponse[];
   supplierName?: string;
   customerName?: string;

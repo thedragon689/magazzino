@@ -9,7 +9,6 @@ const createProductBodySchema = z.object({
   category: z.string().max(100).optional().nullable(),
   unitOfMeasure: unitOfMeasureSchema.optional(),
   hasVariants: z.boolean().optional().default(false),
-  companyId: z.string().uuid().optional().nullable(),
 });
 
 export const createProductSchema = z.object({
@@ -39,6 +38,10 @@ export const updateVariantSchema = z.object({
     variantCode: z.string().min(1).max(100).optional(),
     barcode: z.string().max(100).optional().nullable(),
   }),
+});
+
+export const deleteVariantSchema = z.object({
+  params: z.object({ productId: z.string().uuid(), variantId: z.string().uuid() }),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>["body"];

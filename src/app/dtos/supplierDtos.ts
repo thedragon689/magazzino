@@ -4,7 +4,6 @@ export interface CreateSupplierBody {
   email?: string;
   phone?: string;
   address?: string;
-  companyId?: string | null;
 }
 
 export interface UpdateSupplierBody {
@@ -13,7 +12,6 @@ export interface UpdateSupplierBody {
   email?: string;
   phone?: string;
   address?: string;
-  companyId?: string | null;
 }
 
 export interface SupplierResponse {
@@ -23,7 +21,7 @@ export interface SupplierResponse {
   email: string | null;
   phone: string | null;
   address: string | null;
-  companyId: string | null;
+  companyId: string;
   createdAt: string;
   updatedAt: string;
 }

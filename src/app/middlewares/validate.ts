@@ -8,7 +8,9 @@ export function validate<T extends z.ZodType>(schema: T) {
       next(result.error);
       return;
     }
-    if (result.data.body) (req as Request & { body: z.infer<T>["body"] }).body = result.data.body;
+    if (result.data.body !== undefined) (req as Request & { body: z.infer<T>["body"] }).body = result.data.body;
+    if (result.data.params !== undefined) (req as Request & { params: z.infer<T>["params"] }).params = result.data.params;
+    if (result.data.query !== undefined) (req as Request & { query: z.infer<T>["query"] }).query = result.data.query;
     next();
   };
 }

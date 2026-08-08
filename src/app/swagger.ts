@@ -1,12 +1,39 @@
 import type { JsonObject } from "swagger-ui-express";
 
 const swaggerPaths: JsonObject = {
+    "/auth/config": {
+      get: {
+        summary: "Config auth pubblica (registrazione abilitata?)",
+        tags: ["Auth"],
+        responses: {
+          200: {
+            description: "OK",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { publicRegistration: { type: "boolean" } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     "/auth/login": {
       post: {
         summary: "Login",
         tags: ["Auth"],
         requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["email", "password"], properties: { email: { type: "string" }, password: { type: "string" } } } } } },
         responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/AuthResponse" } } } },
+      },
+    },
+    "/auth/register/public": {
+      post: {
+        summary: "Registrazione pubblica VIEWER (disabilitata in production se ALLOW_PUBLIC_REGISTER≠true)",
+        tags: ["Auth"],
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["email", "password"], properties: { email: { type: "string" }, password: { type: "string" } } } } } },
+        responses: { 201: { description: "Creato" }, 403: { description: "Registrazione pubblica disabilitata" } },
       },
     },
     "/auth/register": {
@@ -52,10 +79,52 @@ const swaggerPaths: JsonObject = {
     },
     "/orders/{id}": {
       get: { summary: "Dettaglio ordine", tags: ["Orders"], security: [{ bearerAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }], responses: { 200: { description: "OK" } } },
-      put: { summary: "Aggiorna ordine (stato, righe)", tags: ["Orders"], security: [{ bearerAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }], responses: { 200: { description: "OK" } } },
+      put: {
+        summary: "Aggiorna ordine DRAFT (status solo CONFIRMED|CANCELLED; FULFILLED solo via /fulfill)",
+        tags: ["Orders"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  status: { type: "string", enum: ["CONFIRMED", "CANCELLED"] },
+                  supplierId: { type: "string", format: "uuid" },
+                  customerId: { type: "string", format: "uuid" },
+                  items: { type: "array", items: { type: "object" } },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: "OK" }, 400: { description: "Validazione / stato non consentito" } },
+      },
     },
     "/orders/{id}/fulfill": {
-      post: { summary: "Evasione ordine (genera movimenti)", tags: ["Orders"], security: [{ bearerAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }], requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["warehouseId"], properties: { warehouseId: { type: "string", format: "uuid" } } } } } }, responses: { 200: { description: "OK" } } },
+      post: {
+        summary: "Evasione ordine (lock FOR UPDATE, movimenti stock, status → FULFILLED)",
+        tags: ["Orders"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["warehouseId"],
+                properties: { warehouseId: { type: "string", format: "uuid" } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "OK" },
+          400: { description: "Già evaso, annullato, stock insufficiente" },
+        },
+      },
     },
     "/suppliers": {
       get: { summary: "Lista fornitori", tags: ["Suppliers"], security: [{ bearerAuth: [] }], responses: { 200: { description: "OK" } } },

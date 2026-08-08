@@ -10,17 +10,21 @@ import Stock from "./pages/Stock";
 import Movements from "./pages/Movements";
 import Orders from "./pages/Orders";
 import Suppliers from "./pages/Suppliers";
+import WarehouseMapPage from "./pages/WarehouseMapPage";
+import { SkeletonRows } from "./components/Skeleton";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
-        <div className="text-slate-400">Caricamento...</div>
+      <div className="min-h-screen flex items-center justify-center p-8" style={{ background: "var(--bg)" }}>
+        <div className="w-full max-w-md">
+          <SkeletonRows rows={4} />
+        </div>
       </div>
     );
   }
-  if (!user) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
   return <>{children}</>;
@@ -46,6 +50,7 @@ export default function App() {
           }
         >
           <Route index element={<Dashboard />} />
+          <Route path="map" element={<WarehouseMapPage />} />
           <Route path="products" element={<Products />} />
           <Route path="warehouses" element={<Warehouses />} />
           <Route path="stock" element={<Stock />} />

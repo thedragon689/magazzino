@@ -1,9 +1,9 @@
 import { eq, and, desc } from "drizzle-orm";
-import type { Db } from "../../config/db";
+import type { DbOrTx } from "../../config/db";
 import { movements, products, warehouses } from "../../db/schema";
 import type { NewMovement } from "../../db/schema";
 
-export function createMovementRepository(database: Db) {
+export function createMovementRepository(database: DbOrTx) {
   return {
     async findById(id: string) {
       const [row] = await database
@@ -14,12 +14,15 @@ export function createMovementRepository(database: Db) {
       return row ?? null;
     },
 
-    async findRecent(limit = 50, filters?: { warehouseId?: string; productId?: string }) {
-      const conditions = [];
-      if (filters?.warehouseId) conditions.push(eq(movements.warehouseId, filters.warehouseId));
-      if (filters?.productId) conditions.push(eq(movements.productId, filters.productId));
+    async findRecent(
+      limit = 50,
+      filters: { companyId: string; warehouseId?: string; productId?: string }
+    ) {
+      const conditions = [eq(warehouses.companyId, filters.companyId)];
+      if (filters.warehouseId) conditions.push(eq(movements.warehouseId, filters.warehouseId));
+      if (filters.productId) conditions.push(eq(movements.productId, filters.productId));
 
-      const query = database
+      return database
         .select({
           id: movements.id,
           warehouseId: movements.warehouseId,
@@ -38,15 +41,11 @@ export function createMovementRepository(database: Db) {
           productSku: products.sku,
         })
         .from(movements)
-        .leftJoin(warehouses, eq(movements.warehouseId, warehouses.id))
+        .innerJoin(warehouses, eq(movements.warehouseId, warehouses.id))
         .leftJoin(products, eq(movements.productId, products.id))
+        .where(and(...conditions))
         .orderBy(desc(movements.createdAt))
         .limit(limit);
-
-      if (conditions.length > 0) {
-        return query.where(and(...conditions));
-      }
-      return query;
     },
 
     async create(data: NewMovement) {

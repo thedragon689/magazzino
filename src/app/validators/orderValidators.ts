@@ -1,13 +1,18 @@
 import { z } from "zod";
 
 const orderTypeSchema = z.enum(["PURCHASE", "SALE"]);
-const orderStatusSchema = z.enum([
+
+/** Full lifecycle statuses (read / filter). */
+export const orderStatusSchema = z.enum([
   "DRAFT",
   "CONFIRMED",
   "PARTIALLY_FULFILLED",
   "FULFILLED",
   "CANCELLED",
 ]);
+
+/** Safe transitions via PUT while order is DRAFT — never FULFILLED. */
+const updateOrderStatusSchema = z.enum(["CONFIRMED", "CANCELLED"]);
 
 const orderItemSchema = z.object({
   productId: z.string().uuid(),
@@ -21,7 +26,6 @@ export const createOrderSchema = z.object({
     type: orderTypeSchema,
     supplierId: z.string().uuid().optional().nullable(),
     customerId: z.string().uuid().optional().nullable(),
-    companyId: z.string().uuid().optional().nullable(),
     items: z.array(orderItemSchema).min(1, "Almeno una riga ordine"),
   }),
 });
@@ -29,7 +33,7 @@ export const createOrderSchema = z.object({
 export const updateOrderSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
   body: z.object({
-    status: orderStatusSchema.optional(),
+    status: updateOrderStatusSchema.optional(),
     supplierId: z.string().uuid().optional().nullable(),
     customerId: z.string().uuid().optional().nullable(),
     items: z.array(orderItemSchema).optional(),

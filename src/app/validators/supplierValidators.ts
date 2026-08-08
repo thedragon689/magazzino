@@ -7,7 +7,6 @@ export const createSupplierSchema = z.object({
     email: z.string().email().max(255).optional().nullable(),
     phone: z.string().max(50).optional().nullable(),
     address: z.string().max(1000).optional().nullable(),
-    companyId: z.string().uuid().optional().nullable(),
   }),
 });
 

@@ -28,7 +28,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 const AUTO_DISMISS_MS = 4000;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const remove = useCallback((id: string) => {
@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const add = useCallback(
     (message: string, type: ToastType) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      setToasts((prev) => [...prev, { id, message, type } as ToastItem]);
+      setToasts((prev) => [...prev, { id, message, type }]);
       const t = setTimeout(() => remove(id), AUTO_DISMISS_MS);
       timersRef.current[id] = t;
     },

@@ -13,10 +13,10 @@ export default function ToastContainer() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      className="fixed bottom-4 left-4 right-4 z-[100] flex flex-col gap-2 items-end pointer-events-none sm:left-auto sm:right-4 sm:max-w-sm"
       aria-live="polite"
     >
-      <div className="flex flex-col gap-2 pointer-events-auto">
+      <div className="flex w-full flex-col gap-2 pointer-events-auto sm:w-auto sm:min-w-[280px] sm:max-w-sm">
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -26,7 +26,7 @@ export default function ToastContainer() {
             <button
               type="button"
               onClick={() => remove(t.id)}
-              className="shrink-0 text-slate-400 hover:text-white transition p-1"
+              className="shrink-0 text-slate-200 hover:text-white transition p-1"
               aria-label="Chiudi"
             >
               ×

@@ -1,24 +1,21 @@
-import { eq } from "drizzle-orm";
-import type { Db } from "../../config/db";
+import { eq, and } from "drizzle-orm";
+import type { DbOrTx } from "../../config/db";
 import { suppliers } from "../../db/schema";
 import type { NewSupplier } from "../../db/schema";
 
-export function createSupplierRepository(database: Db) {
+export function createSupplierRepository(database: DbOrTx) {
   return {
-    async findById(id: string) {
+    async findById(id: string, companyId: string) {
       const [row] = await database
         .select()
         .from(suppliers)
-        .where(eq(suppliers.id, id))
+        .where(and(eq(suppliers.id, id), eq(suppliers.companyId, companyId)))
         .limit(1);
       return row ?? null;
     },
 
-    async findAll(companyId?: string | null) {
-      if (companyId !== undefined) {
-        return database.select().from(suppliers).where(eq(suppliers.companyId, companyId));
-      }
-      return database.select().from(suppliers);
+    async findAll(companyId: string) {
+      return database.select().from(suppliers).where(eq(suppliers.companyId, companyId));
     },
 
     async create(data: NewSupplier) {
@@ -27,17 +24,20 @@ export function createSupplierRepository(database: Db) {
       return inserted;
     },
 
-    async update(id: string, data: Partial<NewSupplier>) {
+    async update(id: string, companyId: string, data: Partial<NewSupplier>) {
       const [updated] = await database
         .update(suppliers)
         .set({ ...data, updatedAt: new Date() })
-        .where(eq(suppliers.id, id))
+        .where(and(eq(suppliers.id, id), eq(suppliers.companyId, companyId)))
         .returning();
       return updated ?? null;
     },
 
-    async delete(id: string) {
-      const [deleted] = await database.delete(suppliers).where(eq(suppliers.id, id)).returning();
+    async delete(id: string, companyId: string) {
+      const [deleted] = await database
+        .delete(suppliers)
+        .where(and(eq(suppliers.id, id), eq(suppliers.companyId, companyId)))
+        .returning();
       return deleted ?? null;
     },
   };

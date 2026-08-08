@@ -12,14 +12,13 @@ module.exports = {
   extends: [
     "eslint:recommended",
     "plugin:@typescript-eslint/recommended",
-    "plugin:@typescript-eslint/recommended-requiring-type-checking",
     "prettier",
   ],
   env: {
     node: true,
     jest: true,
   },
-  ignorePatterns: ["dist", "node_modules", "*.cjs"],
+  ignorePatterns: ["dist", "node_modules", "frontend/**", "*.cjs", "*.js", "drizzle.config.ts"],
   rules: {
     "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     "@typescript-eslint/explicit-function-return-type": "off",

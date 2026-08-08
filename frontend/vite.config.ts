@@ -11,4 +11,6 @@ export default defineConfig({
       "/health": { target: "http://localhost:3000", changeOrigin: true },
     },
   },
+  // Evita path assoluti file:// nelle source map mostrate da Firefox DevTools
+  css: { devSourcemap: false },
 });

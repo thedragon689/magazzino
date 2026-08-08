@@ -1,6 +1,6 @@
 export interface Warehouse {
   id: string;
-  companyId: string | null;
+  companyId: string;
   name: string;
   code: string;
   address: string | null;

@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import Modal from "../components/Modal";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
 import { useToast } from "../context/ToastContext";
 import { suppliersApi } from "../services/api";
+import type { Supplier } from "../types/api";
 
 export default function Suppliers() {
-  const [list, setList] = useState<Array<Record<string, unknown>>>([]);
-  const [perPage, setPerPage] = useState(PER_PAGE_OPTIONS[1]);
+  const toast = useToast();
+  const [list, setList] = useState<Supplier[]>([]);
+  const [perPage, setPerPage] = useState<number>(PER_PAGE_OPTIONS[1]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -79,76 +82,108 @@ export default function Suppliers() {
         </button>
       </div>
 
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto" onClick={() => !submitting && setShowForm(false)}>
-          <div className="card w-full max-w-md shadow-2xl my-8" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-lg font-semibold text-slate-100 mb-4">Nuovo fornitore</h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {formError && (
-                <div className="p-2 rounded bg-red-900/50 text-red-200 text-sm">{formError}</div>
-              )}
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Nome / Ragione sociale *</label>
-                <input
-                  type="text"
-                  className="input"
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  required
-                  maxLength={255}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Partita IVA</label>
-                <input
-                  type="text"
-                  className="input"
-                  value={form.vatNumber}
-                  onChange={(e) => setForm((f) => ({ ...f, vatNumber: e.target.value }))}
-                  maxLength={50}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Email</label>
-                <input
-                  type="email"
-                  className="input"
-                  value={form.email}
-                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                  maxLength={255}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Telefono</label>
-                <input
-                  type="text"
-                  className="input"
-                  value={form.phone}
-                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                  maxLength={50}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Indirizzo</label>
-                <textarea
-                  className="input min-h-[80px]"
-                  value={form.address}
-                  onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                  maxLength={1000}
-                />
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button type="submit" className="btn-primary flex-1" disabled={submitting}>
-                  {submitting ? "Salvataggio..." : "Salva"}
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => setShowForm(false)} disabled={submitting}>
-                  Annulla
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showForm}
+        title="Nuovo fornitore"
+        onClose={() => setShowForm(false)}
+        closeDisabled={submitting}
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="p-2 rounded bg-red-900/50 text-red-200 text-sm">{formError}</div>
+          )}
+          <div>
+            <label htmlFor="supplier-name" className="block text-sm font-medium text-slate-400 mb-1">
+              Nome / Ragione sociale *
+            </label>
+            <input
+              id="supplier-name"
+              type="text"
+              className="input"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              required
+              maxLength={255}
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label
+              htmlFor="supplier-vat"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Partita IVA
+            </label>
+            <input
+              id="supplier-vat"
+              type="text"
+              className="input"
+              value={form.vatNumber}
+              onChange={(e) => setForm((f) => ({ ...f, vatNumber: e.target.value }))}
+              maxLength={50}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="supplier-email"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Email
+            </label>
+            <input
+              id="supplier-email"
+              type="email"
+              className="input"
+              value={form.email}
+              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              maxLength={255}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="supplier-phone"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Telefono
+            </label>
+            <input
+              id="supplier-phone"
+              type="text"
+              className="input"
+              value={form.phone}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              maxLength={50}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="supplier-address"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Indirizzo
+            </label>
+            <textarea
+              id="supplier-address"
+              className="input min-h-[80px]"
+              value={form.address}
+              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+              maxLength={1000}
+            />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" className="btn-primary flex-1" disabled={submitting}>
+              {submitting ? "Salvataggio..." : "Salva"}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowForm(false)}
+              disabled={submitting}
+            >
+              Annulla
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Pagination
         total={list.length}
@@ -169,14 +204,17 @@ export default function Suppliers() {
             </tr>
           </thead>
           <tbody>
-            {list.slice((page - 1) * perPage, page * perPage).map((row, i) => (
-              <tr key={(row.id as string) ?? i}>
-                <td className="text-slate-200 font-medium">{String(row.name ?? "—")}</td>
-                <td className="font-mono text-slate-400 text-sm">{String(row.vatNumber ?? "—")}</td>
-                <td className="text-slate-400">{String(row.email ?? "—")}</td>
-                <td className="text-slate-400">{String(row.phone ?? "—")}</td>
-                <td className="text-slate-500 text-sm max-w-[200px] truncate" title={String(row.address ?? "")}>
-                  {String(row.address ?? "—")}
+            {list.slice((page - 1) * perPage, page * perPage).map((row) => (
+              <tr key={row.id}>
+                <td className="text-slate-200 font-medium">{row.name}</td>
+                <td className="font-mono text-slate-400 text-sm">{row.vatNumber ?? "—"}</td>
+                <td className="text-slate-400">{row.email ?? "—"}</td>
+                <td className="text-slate-400">{row.phone ?? "—"}</td>
+                <td
+                  className="text-slate-400 text-sm max-w-[200px] truncate"
+                  title={row.address ?? ""}
+                >
+                  {row.address ?? "—"}
                 </td>
               </tr>
             ))}
@@ -184,7 +222,7 @@ export default function Suppliers() {
         </table>
       </div>
       {list.length === 0 && (
-        <p className="text-slate-500 text-center py-8">Nessun fornitore.</p>
+        <p className="text-slate-400 text-center py-8">Nessun fornitore.</p>
       )}
     </div>
   );

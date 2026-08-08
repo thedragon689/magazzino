@@ -1,18 +1,22 @@
-import jwt from "jsonwebtoken";
+import jwt, { type Secret, type SignOptions } from "jsonwebtoken";
 import { env } from "../config/env";
 
 export interface JwtPayload {
   sub: string;
   email: string;
   role: string;
+  companyId: string;
   iat?: number;
   exp?: number;
 }
 
 export function signToken(payload: Omit<JwtPayload, "iat" | "exp">): string {
-  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN });
+  const secret: Secret = env.JWT_SECRET;
+  const options: SignOptions = { expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"] };
+  return jwt.sign(payload, secret, options);
 }
 
 export function verifyToken(token: string): JwtPayload {
-  return jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+  const secret: Secret = env.JWT_SECRET;
+  return jwt.verify(token, secret) as JwtPayload;
 }

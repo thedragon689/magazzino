@@ -2,14 +2,12 @@ export interface CreateWarehouseBody {
   name: string;
   code: string;
   address?: string;
-  companyId?: string | null;
 }
 
 export interface UpdateWarehouseBody {
   name?: string;
   code?: string;
   address?: string;
-  companyId?: string | null;
 }
 
 export interface WarehouseResponse {
@@ -17,7 +15,7 @@ export interface WarehouseResponse {
   name: string;
   code: string;
   address: string | null;
-  companyId: string | null;
+  companyId: string;
   createdAt: string;
   updatedAt: string;
 }

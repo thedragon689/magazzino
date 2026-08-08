@@ -8,8 +8,9 @@ import {
   numeric,
   boolean,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // ============ ENUMS ============
 export const userRoleEnum = pgEnum("user_role", [
@@ -42,15 +43,6 @@ export const orderStatusEnum = pgEnum("order_status", [
 ]);
 
 // ============ TABLES ============
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  passwordHash: varchar("password_hash", { length: 255 }).notNull(),
-  role: userRoleEnum("role").notNull().default("VIEWER"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
-
 export const companies = pgTable("companies", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: varchar("name", { length: 255 }).notNull(),
@@ -59,11 +51,25 @@ export const companies = pgTable("companies", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  role: userRoleEnum("role").notNull().default("VIEWER"),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const warehouses = pgTable(
   "warehouses",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
     name: varchar("name", { length: 255 }).notNull(),
     code: varchar("code", { length: 50 }).notNull(),
     address: text("address"),
@@ -77,7 +83,9 @@ export const products = pgTable(
   "products",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
     sku: varchar("sku", { length: 100 }).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
@@ -120,17 +128,21 @@ export const stockLevels = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("stock_levels_warehouse_product_variant").on(
-      t.warehouseId,
-      t.productId,
-      t.productVariantId
-    ),
+    check("stock_levels_quantity_non_negative", sql`${t.quantity} >= 0`),
+    uniqueIndex("stock_levels_wh_product_no_variant")
+      .on(t.warehouseId, t.productId)
+      .where(sql`${t.productVariantId} IS NULL`),
+    uniqueIndex("stock_levels_wh_product_with_variant")
+      .on(t.warehouseId, t.productId, t.productVariantId)
+      .where(sql`${t.productVariantId} IS NOT NULL`),
   ]
 );
 
 export const suppliers = pgTable("suppliers", {
   id: uuid("id").primaryKey().defaultRandom(),
-  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id, { onDelete: "restrict" }),
   name: varchar("name", { length: 255 }).notNull(),
   vatNumber: varchar("vat_number", { length: 50 }),
   email: varchar("email", { length: 255 }),
@@ -142,7 +154,9 @@ export const suppliers = pgTable("suppliers", {
 
 export const customers = pgTable("customers", {
   id: uuid("id").primaryKey().defaultRandom(),
-  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id, { onDelete: "restrict" }),
   name: varchar("name", { length: 255 }).notNull(),
   vatNumber: varchar("vat_number", { length: 50 }),
   email: varchar("email", { length: 255 }),
@@ -154,7 +168,9 @@ export const customers = pgTable("customers", {
 
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
-  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id, { onDelete: "restrict" }),
   type: orderTypeEnum("type").notNull(),
   supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
   customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
@@ -206,9 +222,15 @@ export const movements = pgTable("movements", {
 });
 
 // ============ RELATIONS ============
-export const usersRelations = relations(users, () => ({}));
+export const usersRelations = relations(users, ({ one }) => ({
+  company: one(companies, {
+    fields: [users.companyId],
+    references: [companies.id],
+  }),
+}));
 
 export const companiesRelations = relations(companies, ({ many }) => ({
+  users: many(users),
   warehouses: many(warehouses),
   products: many(products),
   suppliers: many(suppliers),

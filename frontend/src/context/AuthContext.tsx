@@ -6,45 +6,48 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { authApi } from "../services/api";
-
-type User = { id: string; email: string; role: string };
+import { AUTH_LOGOUT_EVENT, authApi } from "../services/api";
+import type { AuthUser } from "../types/api";
+import { userFromToken } from "../utils/jwt";
 
 type AuthContextValue = {
-  user: User | null;
+  user: AuthUser | null;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   loading: boolean;
+  isAuthenticated: boolean;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem("token")
-  );
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadUser = useCallback(async () => {
+  const logout = useCallback(() => {
+    localStorage.removeItem("token");
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const loadUser = useCallback(() => {
     const t = localStorage.getItem("token");
     if (!t) {
       setUser(null);
+      setToken(null);
       setLoading(false);
       return;
     }
-    try {
-      const payload = JSON.parse(atob(t.split(".")[1] ?? "{}"));
-      setUser({
-        id: payload.sub ?? "",
-        email: payload.email ?? "",
-        role: payload.role ?? "VIEWER",
-      });
-    } catch {
+    const parsed = userFromToken(t);
+    if (!parsed) {
       localStorage.removeItem("token");
       setUser(null);
       setToken(null);
+    } else {
+      setUser(parsed);
+      setToken(t);
     }
     setLoading(false);
   }, []);
@@ -53,21 +56,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadUser();
   }, [loadUser]);
 
+  useEffect(() => {
+    const onLogout = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener(AUTH_LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(AUTH_LOGOUT_EVENT, onLogout);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);
+    if (!res.user?.companyId) {
+      throw new Error("Account senza azienda associata. Contatta un amministratore.");
+    }
     localStorage.setItem("token", res.token);
     setToken(res.token);
     setUser(res.user);
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem("token");
-    setToken(null);
-    setUser(null);
-  }, []);
+  const isAuthenticated = Boolean(token && user?.companyId);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+    <AuthContext.Provider
+      value={{ user, token, login, logout, loading, isAuthenticated }}
+    >
       {children}
     </AuthContext.Provider>
   );

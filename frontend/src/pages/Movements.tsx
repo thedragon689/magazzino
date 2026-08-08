@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
+import Modal from "../components/Modal";
 import Pagination, { PER_PAGE_OPTIONS } from "../components/Pagination";
 import { useToast } from "../context/ToastContext";
 import { movementsApi, warehousesApi, productsApi } from "../services/api";
+import type {
+  CreateMovementBody,
+  Movement,
+  MovementReason,
+  MovementType,
+  Product,
+  Warehouse,
+} from "../types/api";
+import { formatQty, parsePositiveQty } from "../utils/stockStatus";
 
-const REASON_LABELS: Record<string, string> = {
+const REASON_LABELS: Record<MovementReason, string> = {
   PURCHASE: "Acquisto",
   SALE: "Vendita",
   ADJUSTMENT: "Rettifica",
@@ -13,17 +23,18 @@ const REASON_LABELS: Record<string, string> = {
   OTHER: "Altro",
 };
 
-const TYPE_LABELS: Record<string, string> = {
+const TYPE_LABELS: Record<MovementType, string> = {
   IN: "Entrata",
   OUT: "Uscita",
   TRANSFER: "Trasferimento",
 };
 
 export default function Movements() {
-  const [list, setList] = useState<Array<Record<string, unknown>>>([]);
-  const [warehouses, setWarehouses] = useState<Array<Record<string, unknown>>>([]);
-  const [products, setProducts] = useState<Array<Record<string, unknown>>>([]);
-  const [perPage, setPerPage] = useState(PER_PAGE_OPTIONS[1]);
+  const toast = useToast();
+  const [list, setList] = useState<Movement[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [perPage, setPerPage] = useState<number>(PER_PAGE_OPTIONS[1]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,9 +44,9 @@ export default function Movements() {
   const [form, setForm] = useState({
     warehouseId: "",
     productId: "",
-    type: "IN" as "IN" | "OUT" | "TRANSFER",
+    type: "IN" as MovementType,
     quantity: 1,
-    reason: "PURCHASE",
+    reason: "PURCHASE" as MovementReason,
     fromWarehouseId: "",
     toWarehouseId: "",
   });
@@ -51,8 +62,14 @@ export default function Movements() {
 
   useEffect(() => {
     loadList();
-    warehousesApi.list().then(setWarehouses).catch(() => {});
-    productsApi.list().then(setProducts).catch(() => {});
+    warehousesApi
+      .list()
+      .then(setWarehouses)
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Errore"));
+    productsApi
+      .list()
+      .then(setProducts)
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Errore"));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -68,7 +85,7 @@ export default function Movements() {
     }
     setSubmitting(true);
     try {
-      const body: Parameters<typeof movementsApi.create>[0] = {
+      const body: CreateMovementBody = {
         warehouseId: form.type === "TRANSFER" ? form.fromWarehouseId : form.warehouseId,
         productId: form.productId,
         type: form.type,
@@ -122,123 +139,193 @@ export default function Movements() {
         </button>
       </div>
 
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => !submitting && setShowForm(false)}>
-          <div className="card w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-lg font-semibold text-slate-100 mb-4">Nuovo movimento</h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {formError && (
-                <div className="p-2 rounded bg-red-900/50 text-red-200 text-sm">{formError}</div>
-              )}
+      <Modal
+        open={showForm}
+        title="Nuovo movimento"
+        onClose={() => setShowForm(false)}
+        closeDisabled={submitting}
+        size="md"
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="p-2 rounded bg-red-900/50 text-red-200 text-sm">{formError}</div>
+          )}
+          <div>
+            <label
+              htmlFor="movement-type"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Tipo *
+            </label>
+            <select
+              id="movement-type"
+              className="input"
+              value={form.type}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, type: e.target.value as MovementType }))
+              }
+            >
+              {Object.entries(TYPE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {form.type === "TRANSFER" ? (
+            <>
               <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Tipo *</label>
-                <select
-                  className="input"
-                  value={form.type}
-                  onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as "IN" | "OUT" | "TRANSFER" }))}
+                <label
+                  htmlFor="movement-from-warehouse"
+                  className="block text-sm font-medium text-slate-400 mb-1"
                 >
-                  {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
-              </div>
-              {form.type === "TRANSFER" ? (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-400 mb-1">Magazzino origine *</label>
-                    <select
-                      className="input"
-                      value={form.fromWarehouseId}
-                      onChange={(e) => setForm((f) => ({ ...f, fromWarehouseId: e.target.value }))}
-                      required
-                    >
-                      <option value="">Seleziona...</option>
-                      {warehouses.map((w) => (
-                        <option key={String(w.id)} value={String(w.id)}>{String(w.name ?? w.code)}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-400 mb-1">Magazzino destinazione *</label>
-                    <select
-                      className="input"
-                      value={form.toWarehouseId}
-                      onChange={(e) => setForm((f) => ({ ...f, toWarehouseId: e.target.value }))}
-                      required
-                    >
-                      <option value="">Seleziona...</option>
-                      {warehouses.map((w) => (
-                        <option key={String(w.id)} value={String(w.id)}>{String(w.name ?? w.code)}</option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <label className="block text-sm font-medium text-slate-400 mb-1">Magazzino *</label>
-                  <select
-                    className="input"
-                    value={form.warehouseId}
-                    onChange={(e) => setForm((f) => ({ ...f, warehouseId: e.target.value }))}
-                    required
-                  >
-                    <option value="">Seleziona...</option>
-                    {warehouses.map((w) => (
-                      <option key={String(w.id)} value={String(w.id)}>{String(w.name ?? w.code)}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Prodotto *</label>
+                  Magazzino origine *
+                </label>
                 <select
+                  id="movement-from-warehouse"
                   className="input"
-                  value={form.productId}
-                  onChange={(e) => setForm((f) => ({ ...f, productId: e.target.value }))}
+                  value={form.fromWarehouseId}
+                  onChange={(e) => setForm((f) => ({ ...f, fromWarehouseId: e.target.value }))}
                   required
                 >
                   <option value="">Seleziona...</option>
-                  {products.map((p) => (
-                    <option key={String(p.id)} value={String(p.id)}>{String(p.name ?? p.sku ?? p.id)}</option>
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name ?? w.code}
+                    </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Quantità *</label>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  className="input"
-                  value={form.quantity}
-                  onChange={(e) => setForm((f) => ({ ...f, quantity: parseInt(e.target.value, 10) || 1 }))}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1">Motivo</label>
-                <select
-                  className="input"
-                  value={form.reason}
-                  onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+                <label
+                  htmlFor="movement-to-warehouse"
+                  className="block text-sm font-medium text-slate-400 mb-1"
                 >
-                  {Object.entries(REASON_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
+                  Magazzino destinazione *
+                </label>
+                <select
+                  id="movement-to-warehouse"
+                  className="input"
+                  value={form.toWarehouseId}
+                  onChange={(e) => setForm((f) => ({ ...f, toWarehouseId: e.target.value }))}
+                  required
+                >
+                  <option value="">Seleziona...</option>
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name ?? w.code}
+                    </option>
                   ))}
                 </select>
               </div>
-              <div className="flex gap-2 pt-2">
-                <button type="submit" className="btn-primary flex-1" disabled={submitting}>
-                  {submitting ? "Salvataggio..." : "Salva"}
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => setShowForm(false)} disabled={submitting}>
-                  Annulla
-                </button>
-              </div>
-            </form>
+            </>
+          ) : (
+            <div>
+              <label
+                htmlFor="movement-warehouse"
+                className="block text-sm font-medium text-slate-400 mb-1"
+              >
+                Magazzino *
+              </label>
+              <select
+                id="movement-warehouse"
+                className="input"
+                value={form.warehouseId}
+                onChange={(e) => setForm((f) => ({ ...f, warehouseId: e.target.value }))}
+                required
+              >
+                <option value="">Seleziona...</option>
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name ?? w.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label
+              htmlFor="movement-product"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Prodotto *
+            </label>
+            <select
+              id="movement-product"
+              className="input"
+              value={form.productId}
+              onChange={(e) => setForm((f) => ({ ...f, productId: e.target.value }))}
+              required
+            >
+              <option value="">Seleziona...</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name ?? p.sku ?? p.id}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+          <div>
+            <label
+              htmlFor="movement-quantity"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Quantità *
+            </label>
+            <input
+              id="movement-quantity"
+              type="number"
+              min={0.0001}
+              step="any"
+              inputMode="decimal"
+              className="input"
+              value={form.quantity}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  quantity: parsePositiveQty(e.target.value),
+                }))
+              }
+              required
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="movement-reason"
+              className="block text-sm font-medium text-slate-400 mb-1"
+            >
+              Motivo
+            </label>
+            <select
+              id="movement-reason"
+              className="input"
+              value={form.reason}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, reason: e.target.value as MovementReason }))
+              }
+            >
+              {Object.entries(REASON_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" className="btn-primary flex-1" disabled={submitting}>
+              {submitting ? "Salvataggio..." : "Salva"}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowForm(false)}
+              disabled={submitting}
+            >
+              Annulla
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Pagination
         total={list.length}
@@ -260,16 +347,14 @@ export default function Movements() {
             </tr>
           </thead>
           <tbody>
-            {list.slice((page - 1) * perPage, page * perPage).map((row, i) => (
-              <tr key={(row.id as string) ?? i}>
+            {list.slice((page - 1) * perPage, page * perPage).map((row) => (
+              <tr key={row.id}>
                 <td className="text-slate-400 text-sm">
-                  {row.createdAt
-                    ? new Date(row.createdAt as string).toLocaleString("it")
-                    : "—"}
+                  {row.createdAt ? new Date(row.createdAt).toLocaleString("it") : "—"}
                 </td>
-                <td>{String(row.warehouseName ?? "—")}</td>
+                <td>{row.warehouseName ?? "—"}</td>
                 <td className="text-slate-200">
-                  {String(row.productName ?? row.productSku ?? "—")}
+                  {row.productName ?? row.productSku ?? "—"}
                 </td>
                 <td>
                   <span
@@ -281,18 +366,18 @@ export default function Movements() {
                           : "text-sky-400"
                     }
                   >
-                    {String(row.type)}
+                    {row.type}
                   </span>
                 </td>
-                <td>{String(row.quantity)}</td>
-                <td className="text-slate-500">{String(row.reason ?? "—")}</td>
+                <td className="tabular">{formatQty(row.quantity)}</td>
+                <td className="text-slate-400">{row.reason ?? "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {list.length === 0 && (
-        <p className="text-slate-500 text-center py-8">Nessun movimento.</p>
+        <p className="text-slate-400 text-center py-8">Nessun movimento.</p>
       )}
     </div>
   );

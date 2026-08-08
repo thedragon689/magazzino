@@ -1,12 +1,41 @@
 import type { UserRepository } from "../repositories/userRepository";
+import type { CompanyRepository } from "../repositories/companyRepository";
 import { hashPassword, verifyPassword } from "../../utils/password";
 import { signToken } from "../../utils/jwt";
-import { ConflictError, UnauthorizedError } from "../utils/errors";
+import { ConflictError, UnauthorizedError, BadRequestError } from "../utils/errors";
 import type { RegisterInput, LoginInput } from "../validators/authValidators";
+import { db } from "../../config/db";
+import { createUserRepository } from "../repositories/userRepository";
+import { createCompanyRepository } from "../repositories/companyRepository";
 
-export function createAuthService(userRepo: UserRepository) {
+function authResponse(user: {
+  id: string;
+  email: string;
+  role: string;
+  companyId: string;
+}) {
+  const token = signToken({
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+    companyId: user.companyId,
+  });
   return {
-    async register(input: RegisterInput) {
+    token,
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      companyId: user.companyId,
+    },
+  };
+}
+
+export function createAuthService(userRepo: UserRepository, _companyRepo: CompanyRepository) {
+  return {
+    /** ADMIN invite: new user in the same company as the requester. */
+    async register(input: RegisterInput, companyId: string) {
+      if (!companyId) throw new BadRequestError("companyId richiesto");
       const existing = await userRepo.findByEmail(input.email);
       if (existing) {
         throw new ConflictError("Email già registrata");
@@ -16,12 +45,36 @@ export function createAuthService(userRepo: UserRepository) {
         email: input.email,
         passwordHash,
         role: input.role ?? "VIEWER",
+        companyId,
       });
-      const token = signToken({ sub: user.id, email: user.email, role: user.role });
-      return {
-        token,
-        user: { id: user.id, email: user.email, role: user.role },
-      };
+      return authResponse(user);
+    },
+
+    /**
+     * Self-serve signup: creates a new company + first ADMIN in one transaction.
+     */
+    async registerPublic(input: { email: string; password: string }) {
+      const existing = await userRepo.findByEmail(input.email);
+      if (existing) {
+        throw new ConflictError("Email già registrata");
+      }
+      const passwordHash = await hashPassword(input.password);
+      const local = input.email.split("@")[0] || "Azienda";
+      const companyName = `Azienda ${local}`;
+
+      const user = await db.transaction(async (tx) => {
+        const companyRepoTx = createCompanyRepository(tx);
+        const userRepoTx = createUserRepository(tx);
+        const company = await companyRepoTx.create({ name: companyName });
+        return userRepoTx.create({
+          email: input.email,
+          passwordHash,
+          role: "ADMIN",
+          companyId: company.id,
+        });
+      });
+
+      return authResponse(user);
     },
 
     async login(input: LoginInput) {
@@ -38,11 +91,7 @@ export function createAuthService(userRepo: UserRepository) {
       if (!ok) {
         throw new UnauthorizedError("Credenziali non valide");
       }
-      const token = signToken({ sub: user.id, email: user.email, role: user.role });
-      return {
-        token,
-        user: { id: user.id, email: user.email, role: user.role },
-      };
+      return authResponse(user);
     },
   };
 }

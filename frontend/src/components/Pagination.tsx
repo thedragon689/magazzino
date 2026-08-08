@@ -19,12 +19,16 @@ export default function Pagination({
   const currentPage = Math.min(Math.max(1, page), totalPages);
   const start = total === 0 ? 0 : (currentPage - 1) * perPage + 1;
   const end = Math.min(currentPage * perPage, total);
+  const selectId = "pagination-per-page";
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 py-3">
       <div className="flex items-center gap-3">
-        <label className="text-sm text-slate-400">Righe per pagina</label>
+        <label htmlFor={selectId} className="text-sm text-slate-400">
+          Righe per pagina
+        </label>
         <select
+          id={selectId}
           className="input w-auto min-w-[80px]"
           value={perPage}
           onChange={(e) => {
@@ -38,7 +42,7 @@ export default function Pagination({
             </option>
           ))}
         </select>
-        <span className="text-sm text-slate-500">
+        <span className="text-sm text-slate-400">
           {start}–{end} di {total}
         </span>
       </div>

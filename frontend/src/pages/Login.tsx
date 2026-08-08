@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { authApi } from "../services/api";
@@ -13,8 +13,27 @@ export default function Login() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [publicRegistration, setPublicRegistration] = useState(true);
+  const { login, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated) {
+      navigate("/", { replace: true });
+    }
+  }, [authLoading, isAuthenticated, navigate]);
+
+  useEffect(() => {
+    authApi
+      .config()
+      .then((c) => {
+        setPublicRegistration(c.publicRegistration);
+        if (!c.publicRegistration) setMode("login");
+      })
+      .catch(() => {
+        // Keep register visible if config fails (dev convenience)
+      });
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -46,7 +65,7 @@ export default function Login() {
     setLoading(true);
     try {
       await authApi.register(email, password);
-      setSuccess("Registrazione completata. Accedi con le tue credenziali.");
+      setSuccess("Azienda creata. Accedi come amministratore.");
       setMode("login");
       setPassword("");
       setConfirmPassword("");
@@ -58,6 +77,7 @@ export default function Login() {
   }
 
   function switchMode() {
+    if (!publicRegistration) return;
     setMode((m) => (m === "login" ? "register" : "login"));
     setError("");
     setSuccess("");
@@ -66,38 +86,45 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-slate-950">
+    <div
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{ background: "var(--bg)" }}
+    >
       <div className="card w-full max-w-md">
-        <h1 className="text-2xl font-bold text-center mb-6 text-slate-100">
-          Gestionale Magazzino
-        </h1>
+        <h1 className="text-2xl font-bold text-center mb-6">Gestionale Magazzino</h1>
 
-        <div className="flex gap-2 mb-6 border-b border-slate-700">
-          <button
-            type="button"
-            onClick={() => switchMode()}
-            className={`flex-1 py-2 text-sm font-medium rounded-t-lg transition ${
-              mode === "login"
-                ? "bg-slate-800 text-slate-100 border-b-2 border-primary-500 -mb-px"
-                : "text-slate-500 hover:text-slate-300"
-            }`}
-          >
-            Accedi
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode()}
-            className={`flex-1 py-2 text-sm font-medium rounded-t-lg transition ${
-              mode === "register"
-                ? "bg-slate-800 text-slate-100 border-b-2 border-primary-500 -mb-px"
-                : "text-slate-500 hover:text-slate-300"
-            }`}
-          >
-            Registrati
-          </button>
-        </div>
+        {publicRegistration && (
+          <div className="flex gap-2 mb-6 border-b border-slate-700">
+            <button
+              type="button"
+              onClick={() => {
+                if (mode !== "login") switchMode();
+              }}
+              className={`flex-1 py-2 text-sm font-medium rounded-t-lg transition ${
+                mode === "login"
+                  ? "bg-slate-800 text-slate-100 border-b-2 border-primary-500 -mb-px"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Accedi
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (mode !== "register") switchMode();
+              }}
+              className={`flex-1 py-2 text-sm font-medium rounded-t-lg transition ${
+                mode === "register"
+                  ? "bg-slate-800 text-slate-100 border-b-2 border-primary-500 -mb-px"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Registrati
+            </button>
+          </div>
+        )}
 
-        {mode === "login" ? (
+        {mode === "login" || !publicRegistration ? (
           <form onSubmit={handleLogin} className="space-y-4">
             {error && (
               <div className="p-3 rounded-lg bg-red-900/50 border border-red-700 text-red-200 text-sm">
@@ -110,8 +137,11 @@ export default function Login() {
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-1">Email</label>
+              <label htmlFor="login-email" className="block text-sm font-medium text-slate-400 mb-1">
+                Email
+              </label>
               <input
+                id="login-email"
                 type="email"
                 className="input"
                 value={email}
@@ -122,8 +152,14 @@ export default function Login() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-1">Password</label>
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-slate-400 mb-1"
+              >
+                Password
+              </label>
               <input
+                id="login-password"
                 type="password"
                 className="input"
                 value={password}
@@ -149,8 +185,14 @@ export default function Login() {
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-1">Email *</label>
+              <label
+                htmlFor="register-email"
+                className="block text-sm font-medium text-slate-400 mb-1"
+              >
+                Email *
+              </label>
               <input
+                id="register-email"
                 type="email"
                 className="input"
                 value={email}
@@ -161,8 +203,14 @@ export default function Login() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-1">Password *</label>
+              <label
+                htmlFor="register-password"
+                className="block text-sm font-medium text-slate-400 mb-1"
+              >
+                Password *
+              </label>
               <input
+                id="register-password"
                 type="password"
                 className="input"
                 value={password}
@@ -174,8 +222,14 @@ export default function Login() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-400 mb-1">Conferma password *</label>
+              <label
+                htmlFor="register-confirm-password"
+                className="block text-sm font-medium text-slate-400 mb-1"
+              >
+                Conferma password *
+              </label>
               <input
+                id="register-confirm-password"
                 type="password"
                 className="input"
                 value={confirmPassword}
@@ -189,12 +243,6 @@ export default function Login() {
               {loading ? "Registrazione in corso..." : "Registrati"}
             </button>
           </form>
-        )}
-
-        {mode === "login" && (
-          <p className="mt-4 text-center text-sm text-slate-500">
-            Dopo il seed: admin@gestionale.local / Admin123!
-          </p>
         )}
       </div>
     </div>

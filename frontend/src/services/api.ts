@@ -1,12 +1,61 @@
+import type {
+  AuthResponse,
+  CreateMovementBody,
+  CreateOrderBody,
+  CreateProductBody,
+  CreateSupplierBody,
+  CreateWarehouseBody,
+  Customer,
+  Movement,
+  Order,
+  Product,
+  StockLevel,
+  Supplier,
+  UpdateOrderBody,
+  UpdateProductBody,
+  UpdateSupplierBody,
+  UpdateWarehouseBody,
+  Warehouse,
+} from "../types/api";
+
 const API_BASE = "/api";
+
+export const AUTH_LOGOUT_EVENT = "auth:logout";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 function getToken(): string | null {
   return localStorage.getItem("token");
 }
 
+function clearSession(): void {
+  localStorage.removeItem("token");
+  window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
+}
+
+function toQuery(params?: Record<string, string | number | undefined | null>): string {
+  if (!params) return "";
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    q.set(key, String(value));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export async function api<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  opts?: { skipAuthClear?: boolean }
 ): Promise<T> {
   const token = getToken();
   const headers: HeadersInit = {
@@ -17,105 +66,127 @@ export async function api<T>(
     (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
   }
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { message?: string }).message || `Errore ${res.status}`);
+    // Non cancellare la sessione su login/register falliti (401 credenziali)
+    if (res.status === 401 && !opts?.skipAuthClear) {
+      clearSession();
+    }
+    throw new ApiError(
+      (data as { message?: string }).message || `Errore ${res.status}`,
+      res.status
+    );
   }
   return data as T;
 }
 
 export const authApi = {
+  config: () =>
+    api<{ publicRegistration: boolean }>("/auth/config", {}, { skipAuthClear: true }),
   login: (email: string, password: string) =>
-    api<{ token: string; user: { id: string; email: string; role: string } }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    }),
+    api<AuthResponse>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      },
+      { skipAuthClear: true }
+    ),
   register: (email: string, password: string) =>
-    api<{ token: string; user: { id: string; email: string; role: string } }>("/auth/register/public", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    }),
+    api<AuthResponse>(
+      "/auth/register/public",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      },
+      { skipAuthClear: true }
+    ),
 };
 
 export const productsApi = {
-  list: () => api<Array<Record<string, unknown>>>("/products"),
-  get: (id: string) => api<Record<string, unknown>>(`/products/${id}`),
-  create: (body: Record<string, unknown>) =>
-    api<Record<string, unknown>>("/products", { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: Record<string, unknown>) =>
-    api<Record<string, unknown>>(`/products/${id}`, { method: "PUT", body: JSON.stringify(body) }),
-  delete: (id: string) => api<unknown>(`/products/${id}`, { method: "DELETE" }),
+  list: () => api<Product[]>("/products"),
+  get: (id: string) => api<Product>(`/products/${id}`),
+  create: (body: CreateProductBody) =>
+    api<Product>("/products", { method: "POST", body: JSON.stringify(body) }),
+  update: (id: string, body: UpdateProductBody) =>
+    api<Product>(`/products/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  delete: (id: string) => api<void>(`/products/${id}`, { method: "DELETE" }),
 };
 
 export const warehousesApi = {
-  list: () => api<Array<Record<string, unknown>>>("/warehouses"),
-  get: (id: string) => api<Record<string, unknown>>(`/warehouses/${id}`),
-  create: (body: Record<string, unknown>) =>
-    api<Record<string, unknown>>("/warehouses", { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: Record<string, unknown>) =>
-    api<Record<string, unknown>>(`/warehouses/${id}`, { method: "PUT", body: JSON.stringify(body) }),
-  delete: (id: string) => api<unknown>(`/warehouses/${id}`, { method: "DELETE" }),
+  list: () => api<Warehouse[]>("/warehouses"),
+  get: (id: string) => api<Warehouse>(`/warehouses/${id}`),
+  create: (body: CreateWarehouseBody) =>
+    api<Warehouse>("/warehouses", { method: "POST", body: JSON.stringify(body) }),
+  update: (id: string, body: UpdateWarehouseBody) =>
+    api<Warehouse>(`/warehouses/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  delete: (id: string) => api<void>(`/warehouses/${id}`, { method: "DELETE" }),
 };
 
 export const stockApi = {
-  list: (params?: { warehouseId?: string; productId?: string }) => {
-    const q = new URLSearchParams(params as Record<string, string>).toString();
-    return api<Array<Record<string, unknown>>>(`/stock${q ? `?${q}` : ""}`);
-  },
+  list: (params?: { warehouseId?: string; productId?: string; productVariantId?: string }) =>
+    api<StockLevel[]>(`/stock${toQuery(params)}`),
   low: (warehouseId?: string) =>
-    api<Array<Record<string, unknown>>>(`/stock/low${warehouseId ? `?warehouseId=${warehouseId}` : ""}`),
+    api<StockLevel[]>(`/stock/low${toQuery({ warehouseId })}`),
 };
 
 export const movementsApi = {
-  list: (params?: { limit?: number; warehouseId?: string }) => {
-    const q = new URLSearchParams(
-      params as unknown as Record<string, string>
-    ).toString();
-    return api<Array<Record<string, unknown>>>(`/movements${q ? `?${q}` : ""}`);
-  },
-  create: (body: {
-    warehouseId: string;
-    productId: string;
-    productVariantId?: string | null;
-    type: "IN" | "OUT" | "TRANSFER";
-    quantity: number;
-    reason: string;
-    fromWarehouseId?: string | null;
-    toWarehouseId?: string | null;
-  }) =>
-    api<Record<string, unknown>>("/movements", {
+  list: (params?: { limit?: number; warehouseId?: string; productId?: string }) =>
+    api<Movement[]>(`/movements${toQuery(params)}`),
+  create: (body: CreateMovementBody) =>
+    api<Movement>("/movements", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 };
 
 export const ordersApi = {
-  list: (params?: { type?: string; status?: string }) => {
-    const q = new URLSearchParams(params as Record<string, string>).toString();
-    return api<Array<Record<string, unknown>>>(`/orders${q ? `?${q}` : ""}`);
-  },
-  get: (id: string) => api<Record<string, unknown>>(`/orders/${id}`),
-  create: (body: Record<string, unknown>) =>
-    api<Record<string, unknown>>("/orders", { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: Record<string, unknown>) =>
-    api<Record<string, unknown>>(`/orders/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  list: (params?: { type?: string; status?: string }) =>
+    api<Order[]>(`/orders${toQuery(params)}`),
+  get: (id: string) => api<Order>(`/orders/${id}`),
+  create: (body: CreateOrderBody) =>
+    api<Order>("/orders", { method: "POST", body: JSON.stringify(body) }),
+  update: (id: string, body: UpdateOrderBody) =>
+    api<Order>(`/orders/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   fulfill: (id: string, warehouseId: string) =>
-    api<Record<string, unknown>>(`/orders/${id}/fulfill`, {
+    api<Order>(`/orders/${id}/fulfill`, {
       method: "POST",
       body: JSON.stringify({ warehouseId }),
     }),
 };
 
 export const suppliersApi = {
-  list: () => api<Array<Record<string, unknown>>>("/suppliers"),
-  get: (id: string) => api<Record<string, unknown>>(`/suppliers/${id}`),
-  create: (body: Record<string, unknown>) =>
-    api<Record<string, unknown>>("/suppliers", { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: Record<string, unknown>) =>
-    api<Record<string, unknown>>(`/suppliers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
-  delete: (id: string) => api<unknown>(`/suppliers/${id}`, { method: "DELETE" }),
+  list: () => api<Supplier[]>("/suppliers"),
+  get: (id: string) => api<Supplier>(`/suppliers/${id}`),
+  create: (body: CreateSupplierBody) =>
+    api<Supplier>("/suppliers", { method: "POST", body: JSON.stringify(body) }),
+  update: (id: string, body: UpdateSupplierBody) =>
+    api<Supplier>(`/suppliers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  delete: (id: string) => api<void>(`/suppliers/${id}`, { method: "DELETE" }),
 };
 
 export const customersApi = {
-  list: () => api<Array<Record<string, unknown>>>("/customers"),
+  list: () => api<Customer[]>("/customers"),
 };
+
+export type {
+  AuthResponse,
+  AuthUser,
+  CreateMovementBody,
+  CreateOrderBody,
+  CreateProductBody,
+  CreateSupplierBody,
+  CreateWarehouseBody,
+  Customer,
+  Movement,
+  Order,
+  Product,
+  StockLevel,
+  Supplier,
+  Warehouse,
+} from "../types/api";

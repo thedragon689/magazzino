@@ -3,8 +3,9 @@ import type { StockQueryInput } from "../validators/stockValidators";
 
 export function createStockService(stockRepo: StockRepository) {
   return {
-    async getLevels(filters: StockQueryInput) {
+    async getLevels(filters: StockQueryInput, companyId: string) {
       const rows = await stockRepo.findLevels({
+        companyId,
         warehouseId: filters.warehouseId,
         productId: filters.productId,
         productVariantId: filters.productVariantId,
@@ -15,12 +16,12 @@ export function createStockService(stockRepo: StockRepository) {
       }));
     },
 
-    async getLowStock(warehouseId?: string) {
-      return stockRepo.findLowStock(warehouseId);
+    async getLowStock(companyId: string, warehouseId?: string) {
+      return stockRepo.findLowStock(companyId, warehouseId);
     },
 
-    async getStockByWarehouse(warehouseId: string) {
-      return stockRepo.findLevels({ warehouseId });
+    async getStockByWarehouse(warehouseId: string, companyId: string) {
+      return stockRepo.findLevels({ companyId, warehouseId });
     },
   };
 }

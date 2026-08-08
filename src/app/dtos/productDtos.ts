@@ -5,10 +5,9 @@ export interface CreateProductBody {
   category?: string;
   unitOfMeasure?: string;
   hasVariants?: boolean;
-  companyId?: string | null;
 }
 
-export interface UpdateProductBody extends Partial<CreateProductBody> {}
+export type UpdateProductBody = Partial<CreateProductBody>;
 
 export interface CreateProductVariantBody {
   variantCode: string;
@@ -28,7 +27,7 @@ export interface ProductResponse {
   category: string | null;
   unitOfMeasure: string;
   hasVariants: boolean;
-  companyId: string | null;
+  companyId: string;
   createdAt: string;
   updatedAt: string;
   variants?: ProductVariantResponse[];

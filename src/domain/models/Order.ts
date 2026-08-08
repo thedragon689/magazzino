@@ -9,7 +9,7 @@ export type OrderStatus =
 
 export interface Order {
   id: string;
-  companyId: string | null;
+  companyId: string;
   type: OrderType;
   supplierId: string | null;
   customerId: string | null;

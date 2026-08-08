@@ -1,15 +1,19 @@
 import { eq, and, desc } from "drizzle-orm";
-import type { Db } from "../../config/db";
+import type { DbOrTx } from "../../config/db";
 import { products, productVariants } from "../../db/schema";
 import type { NewProduct, NewProductVariant } from "../../db/schema";
 
-export function createProductRepository(database: Db) {
+export function createProductRepository(database: DbOrTx) {
   return {
-    async findById(id: string) {
-      const [row] = await database.select().from(products).where(eq(products.id, id)).limit(1);
+    async findById(id: string, companyId: string) {
+      const [row] = await database
+        .select()
+        .from(products)
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .limit(1);
       return row ?? null;
     },
-    async findBySku(sku: string, companyId: string | null) {
+    async findBySku(sku: string, companyId: string) {
       const [row] = await database
         .select()
         .from(products)
@@ -17,27 +21,27 @@ export function createProductRepository(database: Db) {
         .limit(1);
       return row ?? null;
     },
-    async findAll(companyId?: string | null) {
-      if (companyId !== undefined) {
-        return database.select().from(products).where(eq(products.companyId, companyId));
-      }
-      return database.select().from(products);
+    async findAll(companyId: string) {
+      return database.select().from(products).where(eq(products.companyId, companyId));
     },
     async create(data: NewProduct) {
       const [inserted] = await database.insert(products).values(data).returning();
       if (!inserted) throw new Error("Insert product failed");
       return inserted;
     },
-    async update(id: string, data: Partial<NewProduct>) {
+    async update(id: string, companyId: string, data: Partial<NewProduct>) {
       const [updated] = await database
         .update(products)
         .set({ ...data, updatedAt: new Date() })
-        .where(eq(products.id, id))
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
         .returning();
       return updated ?? null;
     },
-    async delete(id: string) {
-      const [deleted] = await database.delete(products).where(eq(products.id, id)).returning();
+    async delete(id: string, companyId: string) {
+      const [deleted] = await database
+        .delete(products)
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .returning();
       return deleted ?? null;
     },
     async findVariantById(variantId: string) {

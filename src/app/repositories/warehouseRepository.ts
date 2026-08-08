@@ -1,20 +1,20 @@
 import { eq, and } from "drizzle-orm";
-import type { Db } from "../../config/db";
+import type { DbOrTx } from "../../config/db";
 import { warehouses } from "../../db/schema";
 import type { NewWarehouse } from "../../db/schema";
 
-export function createWarehouseRepository(database: Db) {
+export function createWarehouseRepository(database: DbOrTx) {
   return {
-    async findById(id: string) {
+    async findById(id: string, companyId: string) {
       const [row] = await database
         .select()
         .from(warehouses)
-        .where(eq(warehouses.id, id))
+        .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
         .limit(1);
       return row ?? null;
     },
 
-    async findByCode(code: string, companyId: string | null) {
+    async findByCode(code: string, companyId: string) {
       const [row] = await database
         .select()
         .from(warehouses)
@@ -23,11 +23,8 @@ export function createWarehouseRepository(database: Db) {
       return row ?? null;
     },
 
-    async findAll(companyId?: string | null) {
-      if (companyId !== undefined) {
-        return database.select().from(warehouses).where(eq(warehouses.companyId, companyId));
-      }
-      return database.select().from(warehouses);
+    async findAll(companyId: string) {
+      return database.select().from(warehouses).where(eq(warehouses.companyId, companyId));
     },
 
     async create(data: NewWarehouse) {
@@ -36,17 +33,20 @@ export function createWarehouseRepository(database: Db) {
       return inserted;
     },
 
-    async update(id: string, data: Partial<NewWarehouse>) {
+    async update(id: string, companyId: string, data: Partial<NewWarehouse>) {
       const [updated] = await database
         .update(warehouses)
         .set({ ...data, updatedAt: new Date() })
-        .where(eq(warehouses.id, id))
+        .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
         .returning();
       return updated ?? null;
     },
 
-    async delete(id: string) {
-      const [deleted] = await database.delete(warehouses).where(eq(warehouses.id, id)).returning();
+    async delete(id: string, companyId: string) {
+      const [deleted] = await database
+        .delete(warehouses)
+        .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
+        .returning();
       return deleted ?? null;
     },
   };

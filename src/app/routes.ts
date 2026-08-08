@@ -1,8 +1,16 @@
 import { Router } from "express";
 import { authMiddleware, requireRoles, type AuthRequest } from "./middlewares/authMiddleware";
+import { authRateLimiter } from "./middlewares/authRateLimit";
 import { validate } from "./middlewares/validate";
 import { registerSchema, loginSchema, registerPublicSchema } from "./validators/authValidators";
-import { createProductSchema, updateProductSchema, productIdSchema, createVariantSchema, updateVariantSchema } from "./validators/productValidators";
+import {
+  createProductSchema,
+  updateProductSchema,
+  productIdSchema,
+  createVariantSchema,
+  updateVariantSchema,
+  deleteVariantSchema,
+} from "./validators/productValidators";
 import { createWarehouseSchema, updateWarehouseSchema, warehouseIdSchema } from "./validators/warehouseValidators";
 import { stockQuerySchema } from "./validators/stockValidators";
 import { createMovementSchema } from "./validators/movementValidators";
@@ -17,6 +25,7 @@ import { createMovementController } from "./controllers/movementController";
 import { createOrderController } from "./controllers/orderController";
 import { createSupplierController } from "./controllers/supplierController";
 import { createCustomerController } from "./controllers/customerController";
+import { createCompanyRepository } from "./repositories/companyRepository";
 import { createUserRepository } from "./repositories/userRepository";
 import { createProductRepository } from "./repositories/productRepository";
 import { createWarehouseRepository } from "./repositories/warehouseRepository";
@@ -38,6 +47,7 @@ import { db } from "../config/db";
 const router = Router();
 
 const userRepo = createUserRepository(db);
+const companyRepo = createCompanyRepository(db);
 const productRepo = createProductRepository(db);
 const warehouseRepo = createWarehouseRepository(db);
 const stockRepo = createStockRepository(db);
@@ -46,12 +56,20 @@ const orderRepo = createOrderRepository(db);
 const supplierRepo = createSupplierRepository(db);
 const customerRepo = createCustomerRepository(db);
 
-const authService = createAuthService(userRepo);
+const authService = createAuthService(userRepo, companyRepo);
 const productService = createProductService(productRepo);
 const warehouseService = createWarehouseService(warehouseRepo);
 const stockService = createStockService(stockRepo);
 const movementService = createMovementService(movementRepo, stockRepo, warehouseRepo, productRepo);
-const orderService = createOrderService(orderRepo, stockRepo, movementRepo, warehouseRepo, productRepo);
+const orderService = createOrderService(
+  orderRepo,
+  stockRepo,
+  movementRepo,
+  warehouseRepo,
+  productRepo,
+  supplierRepo,
+  customerRepo
+);
 const supplierService = createSupplierService(supplierRepo);
 const customerService = createCustomerService(customerRepo);
 
@@ -72,10 +90,27 @@ function asyncHandler(
   };
 }
 
-// Auth (login e registrazione pubblica senza auth)
-router.post("/auth/login", validate(loginSchema), asyncHandler(authController.login.bind(authController)));
-router.post("/auth/register/public", validate(registerPublicSchema), asyncHandler(authController.registerPublic.bind(authController)));
-router.post("/auth/register", authMiddleware, requireRoles("ADMIN"), validate(registerSchema), asyncHandler(authController.register.bind(authController)));
+// Auth (login e registrazione pubblica senza auth) — rate-limited
+router.get("/auth/config", asyncHandler(authController.publicConfig.bind(authController)));
+router.post(
+  "/auth/login",
+  authRateLimiter,
+  validate(loginSchema),
+  asyncHandler(authController.login.bind(authController))
+);
+router.post(
+  "/auth/register/public",
+  authRateLimiter,
+  validate(registerPublicSchema),
+  asyncHandler(authController.registerPublic.bind(authController))
+);
+router.post(
+  "/auth/register",
+  authMiddleware,
+  requireRoles("ADMIN"),
+  validate(registerSchema),
+  asyncHandler(authController.register.bind(authController))
+);
 
 // Protected from here
 router.use(authMiddleware);
@@ -88,7 +123,7 @@ router.put("/products/:id", requireRoles("ADMIN", "OPERATOR", "WAREHOUSE"), vali
 router.delete("/products/:id", requireRoles("ADMIN"), validate(productIdSchema), asyncHandler(productController.delete.bind(productController)));
 router.post("/products/:productId/variants", requireRoles("ADMIN", "OPERATOR", "WAREHOUSE"), validate(createVariantSchema), asyncHandler(productController.createVariant.bind(productController)));
 router.put("/products/:productId/variants/:variantId", requireRoles("ADMIN", "OPERATOR", "WAREHOUSE"), validate(updateVariantSchema), asyncHandler(productController.updateVariant.bind(productController)));
-router.delete("/products/:productId/variants/:variantId", requireRoles("ADMIN"), validate(updateVariantSchema), asyncHandler(productController.deleteVariant.bind(productController)));
+router.delete("/products/:productId/variants/:variantId", requireRoles("ADMIN"), validate(deleteVariantSchema), asyncHandler(productController.deleteVariant.bind(productController)));
 
 // Warehouses
 router.get("/warehouses", asyncHandler(warehouseController.list.bind(warehouseController)));

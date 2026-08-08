@@ -1,6 +1,6 @@
 export interface Product {
   id: string;
-  companyId: string | null;
+  companyId: string;
   sku: string;
   name: string;
   description: string | null;

@@ -5,7 +5,6 @@ export const createWarehouseSchema = z.object({
     name: z.string().min(1).max(255),
     code: z.string().min(1).max(50),
     address: z.string().max(1000).optional().nullable(),
-    companyId: z.string().uuid().optional().nullable(),
   }),
 });
 

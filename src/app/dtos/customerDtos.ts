@@ -4,7 +4,6 @@ export interface CreateCustomerBody {
   email?: string;
   phone?: string;
   address?: string;
-  companyId?: string | null;
 }
 
 export interface UpdateCustomerBody {
@@ -13,7 +12,6 @@ export interface UpdateCustomerBody {
   email?: string;
   phone?: string;
   address?: string;
-  companyId?: string | null;
 }
 
 export interface CustomerResponse {
@@ -23,7 +21,7 @@ export interface CustomerResponse {
   email: string | null;
   phone: string | null;
   address: string | null;
-  companyId: string | null;
+  companyId: string;
   createdAt: string;
   updatedAt: string;
 }

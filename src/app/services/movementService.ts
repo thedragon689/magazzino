@@ -7,19 +7,18 @@ import type { ProductRepository } from "../repositories/productRepository";
 import { NotFoundError, BadRequestError } from "../utils/errors";
 import type { CreateMovementInput } from "../validators/movementValidators";
 import { db } from "../../config/db";
-import type { Db } from "../../config/db";
 
 export function createMovementService(
   movementRepo: MovementRepository,
-  stockRepo: StockRepository,
+  _stockRepo: StockRepository,
   warehouseRepo: WarehouseRepository,
   productRepo: ProductRepository
 ) {
   return {
-    async create(input: CreateMovementInput, userId: string) {
-      const warehouse = await warehouseRepo.findById(input.warehouseId);
+    async create(input: CreateMovementInput, userId: string, companyId: string) {
+      const warehouse = await warehouseRepo.findById(input.warehouseId, companyId);
       if (!warehouse) throw new NotFoundError("Magazzino", input.warehouseId);
-      const product = await productRepo.findById(input.productId);
+      const product = await productRepo.findById(input.productId, companyId);
       if (!product) throw new NotFoundError("Prodotto", input.productId);
       if (input.productVariantId) {
         const variant = await productRepo.findVariantById(input.productVariantId);
@@ -29,23 +28,54 @@ export function createMovementService(
 
       const quantityStr = input.quantity.toString();
       const variantId = input.productVariantId ?? null;
+      const reason = input.reason as
+        | "PURCHASE"
+        | "SALE"
+        | "ADJUSTMENT"
+        | "WASTE"
+        | "TRANSFER"
+        | "RETURN"
+        | "OTHER";
 
       if (input.type === "TRANSFER") {
         const fromId = input.fromWarehouseId ?? undefined;
         const toId = input.toWarehouseId ?? undefined;
-        if (!fromId || !toId) throw new BadRequestError("TRANSFER richiede fromWarehouseId e toWarehouseId");
-        if (fromId === toId) throw new BadRequestError("Magazzino origine e destinazione devono essere diversi");
+        if (!fromId || !toId)
+          throw new BadRequestError("TRANSFER richiede fromWarehouseId e toWarehouseId");
+        if (fromId === toId)
+          throw new BadRequestError("Magazzino origine e destinazione devono essere diversi");
 
-        const currentLevel = await stockRepo.findLevel(fromId, input.productId, variantId);
-        const currentQty = currentLevel ? parseFloat(currentLevel.quantity) : 0;
-        if (currentQty < input.quantity) {
-          throw new BadRequestError("Giacenza insufficiente per il trasferimento");
-        }
+        const fromWh = await warehouseRepo.findById(fromId, companyId);
+        if (!fromWh) throw new NotFoundError("Magazzino", fromId);
+        const toWh = await warehouseRepo.findById(toId, companyId);
+        if (!toWh) throw new NotFoundError("Magazzino", toId);
 
-        await db.transaction(async (tx: Db) => {
+        return db.transaction(async (tx) => {
           const movementRepoTx = createMovementRepository(tx);
           const stockRepoTx = createStockRepository(tx);
-          await movementRepoTx.create({
+
+          // Stable lock order to avoid deadlocks between concurrent transfers
+          if (fromId < toId) {
+            await stockRepoTx.findLevelForUpdate(fromId, input.productId, variantId);
+            await stockRepoTx.findLevelForUpdate(toId, input.productId, variantId);
+          } else {
+            await stockRepoTx.findLevelForUpdate(toId, input.productId, variantId);
+            await stockRepoTx.findLevelForUpdate(fromId, input.productId, variantId);
+          }
+
+          const decremented = await stockRepoTx.decrementQuantity(
+            fromId,
+            input.productId,
+            variantId,
+            quantityStr
+          );
+          if (!decremented) {
+            throw new BadRequestError("Giacenza insufficiente per il trasferimento");
+          }
+
+          await stockRepoTx.incrementQuantity(toId, input.productId, variantId, quantityStr);
+
+          const outMovement = await movementRepoTx.create({
             warehouseId: fromId,
             productId: input.productId,
             productVariantId: variantId,
@@ -67,48 +97,53 @@ export function createMovementService(
             toWarehouseId: toId,
             createdBy: userId,
           });
-          const newFromQty = (currentQty - input.quantity).toString();
-          const toLevel = await stockRepoTx.findLevel(toId, input.productId, variantId);
-          const toCurrent = toLevel ? parseFloat(toLevel.quantity) : 0;
-          const newToQty = (toCurrent + input.quantity).toString();
-          await stockRepoTx.setQuantity(fromId, input.productId, variantId, newFromQty, currentLevel?.minQuantity ?? "0");
-          await stockRepoTx.setQuantity(toId, input.productId, variantId, newToQty, toLevel?.minQuantity ?? "0");
+
+          return outMovement;
         });
-
-        const list = await movementRepo.findRecent(1, { warehouseId: fromId });
-        return list[0] ?? null;
       }
 
-      const existingLevel = await stockRepo.findLevel(input.warehouseId, input.productId, variantId);
-      const minQty = existingLevel?.minQuantity ?? "0";
+      return db.transaction(async (tx) => {
+        const movementRepoTx = createMovementRepository(tx);
+        const stockRepoTx = createStockRepository(tx);
 
-      if (input.type === "IN") {
-        await stockRepo.addQuantity(input.warehouseId, input.productId, variantId, quantityStr, minQty);
-      } else if (input.type === "OUT") {
-        const current = await stockRepo.findLevel(input.warehouseId, input.productId, variantId);
-        const currentQty = current ? parseFloat(current.quantity) : 0;
-        if (currentQty < input.quantity) throw new BadRequestError("Giacenza insufficiente");
-        const newQty = (currentQty - input.quantity).toString();
-        await stockRepo.setQuantity(input.warehouseId, input.productId, variantId, newQty, minQty);
-      }
+        if (input.type === "IN") {
+          await stockRepoTx.incrementQuantity(
+            input.warehouseId,
+            input.productId,
+            variantId,
+            quantityStr
+          );
+        } else if (input.type === "OUT") {
+          const decremented = await stockRepoTx.decrementQuantity(
+            input.warehouseId,
+            input.productId,
+            variantId,
+            quantityStr
+          );
+          if (!decremented) throw new BadRequestError("Giacenza insufficiente");
+        }
 
-      const movement = await movementRepo.create({
-        warehouseId: input.warehouseId,
-        productId: input.productId,
-        productVariantId: variantId,
-        type: input.type,
-        quantity: quantityStr,
-        reason: input.reason as "PURCHASE" | "SALE" | "ADJUSTMENT" | "WASTE" | "TRANSFER" | "RETURN" | "OTHER",
-        relatedOrderId: input.relatedOrderId ?? null,
-        fromWarehouseId: input.fromWarehouseId ?? null,
-        toWarehouseId: input.toWarehouseId ?? null,
-        createdBy: userId,
+        return movementRepoTx.create({
+          warehouseId: input.warehouseId,
+          productId: input.productId,
+          productVariantId: variantId,
+          type: input.type,
+          quantity: quantityStr,
+          reason,
+          relatedOrderId: input.relatedOrderId ?? null,
+          fromWarehouseId: input.fromWarehouseId ?? null,
+          toWarehouseId: input.toWarehouseId ?? null,
+          createdBy: userId,
+        });
       });
-      return movement;
     },
 
-    async getRecent(limit: number, filters?: { warehouseId?: string; productId?: string }) {
-      return movementRepo.findRecent(limit, filters);
+    async getRecent(
+      limit: number,
+      filters: { warehouseId?: string; productId?: string },
+      companyId: string
+    ) {
+      return movementRepo.findRecent(limit, { ...filters, companyId });
     },
   };
 }
