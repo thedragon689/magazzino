@@ -1,51 +1,46 @@
 # Frontend – Gestionale Magazzino
 
-Interfaccia React (Vite + TypeScript + Tailwind) per il backend del gestionale magazzino.
+Interfaccia React (Vite + TypeScript + Tailwind) per il gestionale magazzino.
 
 ## Requisiti
 
 - Node.js >= 18
-- Backend in esecuzione su `http://localhost:3000`
+- Backend su `http://localhost:3000`
 
-## Installazione
+## Installazione e avvio
 
 ```bash
 cd frontend
 npm install
-```
-
-## Avvio in sviluppo
-
-```bash
 npm run dev
 ```
 
-Apri [http://localhost:5173](http://localhost:5173). Le richieste a `/api` vengono inoltrate al backend (proxy Vite).
+Apri [http://localhost:5173](http://localhost:5173). Il proxy Vite inoltra `/api`, `/docs`, `/health` al backend.
 
-## Login
+## Login (dopo seed nella root)
 
-Dopo aver creato un utente admin con `npm run seed:admin` (nella root del progetto):
+```bash
+# dalla root del repo
+npm run seed:admin
+npm run seed:demo   # opzionale, dataset ricco per demo
+```
 
 - **Email:** `admin@gestionale.local`
-- **Password:** `Admin123!`
+- **Password:** `Admin123!x`
 
-## Funzionalità
+## Funzionalità UI
 
-- **Dashboard:** conteggi (prodotti, magazzini), prodotti sotto scorta, ultimi movimenti
-- **Prodotti:** elenco prodotti
-- **Magazzini:** elenco magazzini
-- **Giacenze:** giacenze per magazzino; filtro “sotto scorta minima”
-- **Movimenti:** ultimi movimenti (IN/OUT/TRANSFER)
-- **Ordini:** elenco ordini (acquisti/vendite) con filtro per tipo
+- Dashboard, prodotti, magazzini, giacenze, movimenti, ordini, fornitori
+- **Mappa** (`/map`): corridoi 3D o griglia 2D; colorazioni stato / heatmap / riempimento
+- Tema chiaro/scuro, paginazione, skeleton, badge scorta, sparkline
+- Fattura ordine con stampa/PDF
+- Quantità decimali (formato italiano)
 
-## Build per produzione
+## Build
 
 ```bash
 npm run build
+npm run preview
 ```
 
-Output in `dist/`. Per servire in locale: `npm run preview`.
-
-## Configurazione
-
-In dev il proxy Vite inoltra `/api`, `/docs`, `/health` al backend. In produzione configura il reverse proxy (nginx, ecc.) per inoltrare le stesse path al backend.
+In produzione configura il reverse proxy verso le stesse path del backend.

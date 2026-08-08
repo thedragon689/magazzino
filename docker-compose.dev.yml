@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: magazzino-db
+    environment:
+      POSTGRES_USER: magazzino
+      POSTGRES_PASSWORD: magazzino
+      POSTGRES_DB: magazzino
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U magazzino -d magazzino"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    container_name: magazzino-api
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: postgres://magazzino:magazzino@db:5432/magazzino
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      JWT_SECRET: docker-dev-secret-change-me-32chars-min
+      ALLOW_PUBLIC_REGISTER: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "npm run db:migrate &&
+             npm run seed:admin &&
+             npm run seed:demo || true &&
+             npm run dev"
+    volumes:
+      - ./src:/app/src
+      - ./scripts:/app/scripts
+
+  frontend:
+    build: ./frontend
+    container_name: magazzino-web
+    ports:
+      - "5173:5173"
+    environment:
+      # Il browser chiama localhost:5173; il proxy Vite punta al backend in compose
+      VITE_PROXY_TARGET: http://backend:3000
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend/src:/app/src
+    command: >
+      sh -c "npm run dev -- --host 0.0.0.0 --port 5173"
+
+volumes:
+  pgdata:

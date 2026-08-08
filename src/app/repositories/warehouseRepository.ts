@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import type { DbOrTx } from "../../config/db";
 import { warehouses } from "../../db/schema";
 import type { NewWarehouse } from "../../db/schema";
@@ -24,7 +24,11 @@ export function createWarehouseRepository(database: DbOrTx) {
     },
 
     async findAll(companyId: string) {
-      return database.select().from(warehouses).where(eq(warehouses.companyId, companyId));
+      return database
+        .select()
+        .from(warehouses)
+        .where(eq(warehouses.companyId, companyId))
+        .orderBy(desc(warehouses.createdAt), desc(warehouses.name));
     },
 
     async create(data: NewWarehouse) {

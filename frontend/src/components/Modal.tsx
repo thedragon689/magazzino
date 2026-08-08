@@ -23,6 +23,9 @@ const SIZE_CLASS: Record<ModalSize, string> = {
   xl: "max-w-2xl",
 };
 
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export default function Modal({
   open,
   title,
@@ -33,30 +36,43 @@ export default function Modal({
 }: Props) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+  const wasOpenRef = useRef(false);
 
+  onCloseRef.current = onClose;
+  closeDisabledRef.current = closeDisabled;
+
+  // Focus solo all'apertura (non a ogni re-render / cambio onClose)
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+
+    const justOpened = !wasOpenRef.current;
+    wasOpenRef.current = true;
 
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    );
-    firstFocusable?.focus();
+
+    if (justOpened) {
+      const firstField = panel?.querySelector<HTMLElement>(
+        "input:not([disabled]), select:not([disabled]), textarea:not([disabled])"
+      );
+      const fallback = panel?.querySelector<HTMLElement>(FOCUSABLE);
+      (firstField ?? fallback)?.focus();
+    }
 
     function focusables(): HTMLElement[] {
       if (!panelRef.current) return [];
-      return Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      );
+      return Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
     }
 
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !closeDisabled) {
+      if (e.key === "Escape" && !closeDisabledRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -82,7 +98,7 @@ export default function Modal({
       document.body.style.overflow = prevOverflow;
       previous?.focus?.();
     };
-  }, [open, onClose, closeDisabled]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -96,6 +112,7 @@ export default function Modal({
         className="absolute inset-0 cursor-default bg-transparent border-0"
         aria-label="Chiudi dialogo"
         disabled={closeDisabled}
+        tabIndex={-1}
         onClick={() => {
           if (!closeDisabled) onClose();
         }}
@@ -106,8 +123,9 @@ export default function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={`card relative z-10 w-full ${SIZE_CLASS[size]} shadow-2xl my-8 max-h-[90vh] overflow-y-auto`}
+        onMouseDown={(e) => e.stopPropagation()}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-slate-100 mb-4">
+        <h2 id={titleId} className="text-lg font-semibold mb-4" style={{ color: "var(--text)" }}>
           {title}
         </h2>
         {children}

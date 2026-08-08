@@ -60,17 +60,36 @@ export default function Movements() {
       .finally(() => setLoading(false));
   };
 
+  const refreshLookups = async () => {
+    const [wh, prod] = await Promise.all([warehousesApi.list(), productsApi.list()]);
+    setWarehouses(wh);
+    setProducts(prod);
+    return wh;
+  };
+
   useEffect(() => {
     loadList();
-    warehousesApi
-      .list()
-      .then(setWarehouses)
-      .catch((e) => toast.error(e instanceof Error ? e.message : "Errore"));
-    productsApi
-      .list()
-      .then(setProducts)
-      .catch((e) => toast.error(e instanceof Error ? e.message : "Errore"));
+    refreshLookups().catch((e) =>
+      toast.error(e instanceof Error ? e.message : "Errore caricamento anagrafiche")
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const openForm = async () => {
+    setFormError("");
+    try {
+      const wh = await refreshLookups();
+      setForm((f) => ({
+        ...f,
+        warehouseId: f.warehouseId || wh[0]?.id || "",
+        fromWarehouseId: f.fromWarehouseId || wh[0]?.id || "",
+        toWarehouseId: f.toWarehouseId || wh[1]?.id || wh[0]?.id || "",
+      }));
+      setShowForm(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Impossibile aprire il form");
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +153,7 @@ export default function Movements() {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-bold text-slate-100">Movimenti</h1>
-        <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>
+        <button type="button" className="btn-primary" onClick={() => void openForm()}>
           Nuovo movimento
         </button>
       </div>

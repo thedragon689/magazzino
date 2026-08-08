@@ -22,8 +22,9 @@ export function errorHandler(
     return;
   }
   if (err instanceof ZodError) {
+    const messages = err.issues.map((i) => i.message).filter(Boolean);
     res.status(400).json({
-      message: "Validazione fallita",
+      message: messages[0] ?? "Validazione fallita",
       details: err.flatten().fieldErrors,
       requestId,
     });

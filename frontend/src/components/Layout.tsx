@@ -36,10 +36,8 @@ export default function Layout() {
       to === "/"
         ? location.pathname === "/"
         : location.pathname === to || location.pathname.startsWith(`${to}/`);
-    return `block rounded-lg px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 min-h-[48px] flex items-center ${
-      active
-        ? "bg-slate-800 text-slate-100"
-        : "text-slate-300 hover:bg-slate-800/80 hover:text-slate-100"
+    return `nav-link block rounded-lg px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 min-h-[48px] flex items-center ${
+      active ? "nav-link-active" : ""
     }`;
   };
 

@@ -23,8 +23,6 @@
     "seed:demo": "ts-node scripts/seed-demo-data.ts"
   },
   "dependencies": {
-    "@neondatabase/neon-js": "^0.2.0-beta.1",
-    "@neondatabase/serverless": "^0.10.0",
     "argon2": "^0.41.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -34,7 +32,6 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.0",
-    "react-router-dom": "^7.13.0",
     "swagger-ui-express": "^5.0.0",
     "uuid": "^10.0.0",
     "zod": "^3.23.8"

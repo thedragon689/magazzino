@@ -77,10 +77,23 @@ export async function api<T>(
     if (res.status === 401 && !opts?.skipAuthClear) {
       clearSession();
     }
-    throw new ApiError(
-      (data as { message?: string }).message || `Errore ${res.status}`,
-      res.status
-    );
+    const payload = data as {
+      message?: string;
+      details?: Record<string, string[] | undefined> | { body?: Record<string, string[] | undefined> };
+    };
+    let message = payload.message || `Errore ${res.status}`;
+    const details = payload.details;
+    if (details && typeof details === "object") {
+      const flat =
+        "body" in details && details.body && typeof details.body === "object"
+          ? details.body
+          : (details as Record<string, string[] | undefined>);
+      const parts = Object.entries(flat)
+        .flatMap(([, msgs]) => (Array.isArray(msgs) ? msgs : []))
+        .filter(Boolean);
+      if (parts.length) message = parts.join(" · ");
+    }
+    throw new ApiError(message, res.status);
   }
   return data as T;
 }

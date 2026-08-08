@@ -5,12 +5,6 @@ type Props = {
   className?: string;
 };
 
-const TONE = {
-  danger: "bg-red-500/20 text-red-300 border-red-500/50",
-  warning: "bg-amber-500/20 text-amber-300 border-amber-500/50",
-  info: "bg-sky-500/20 text-sky-300 border-sky-500/50",
-};
-
 export default function PulseBadge({
   children,
   tone = "warning",
@@ -19,11 +13,11 @@ export default function PulseBadge({
 }: Props) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${TONE[tone]} ${
+      className={`pulse-badge pulse-badge-${tone} inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
         pulse ? "badge-pulse" : ""
       } ${className}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+      <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden />
       {children}
     </span>
   );

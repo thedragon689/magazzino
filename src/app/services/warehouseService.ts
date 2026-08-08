@@ -15,12 +15,13 @@ export function createWarehouseService(warehouseRepo: WarehouseRepository) {
     },
 
     async create(input: CreateWarehouseInput, companyId: string) {
-      const existing = await warehouseRepo.findByCode(input.code, companyId);
-      if (existing) throw new ConflictError("Codice magazzino già esistente");
+      const code = input.code.trim().toUpperCase();
+      const existing = await warehouseRepo.findByCode(code, companyId);
+      if (existing) throw new ConflictError(`Codice magazzino già esistente: ${code}`);
       return warehouseRepo.create({
-        name: input.name,
-        code: input.code,
-        address: input.address ?? null,
+        name: input.name.trim(),
+        code,
+        address: input.address?.trim() ? input.address.trim() : null,
         companyId,
       });
     },
@@ -28,13 +29,17 @@ export function createWarehouseService(warehouseRepo: WarehouseRepository) {
     async update(id: string, input: UpdateWarehouseInput, companyId: string) {
       const wh = await warehouseRepo.findById(id, companyId);
       if (!wh) throw new NotFoundError("Magazzino", id);
-      if (input.code !== undefined) {
-        const existing = await warehouseRepo.findByCode(input.code, companyId);
-        if (existing && existing.id !== id) throw new ConflictError("Codice magazzino già esistente");
+      const code =
+        input.code !== undefined ? input.code.trim().toUpperCase() : undefined;
+      if (code !== undefined) {
+        const existing = await warehouseRepo.findByCode(code, companyId);
+        if (existing && existing.id !== id) {
+          throw new ConflictError(`Codice magazzino già esistente: ${code}`);
+        }
       }
       const updated = await warehouseRepo.update(id, companyId, {
-        name: input.name,
-        code: input.code,
+        name: input.name !== undefined ? input.name.trim() : undefined,
+        code,
         address: input.address,
       });
       if (!updated) throw new NotFoundError("Magazzino", id);

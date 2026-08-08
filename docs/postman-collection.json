@@ -1,0 +1,202 @@
+{
+  "info": {
+    "name": "Gestionale Magazzino API",
+    "description": "Collection REST per auth, prodotti, magazzini, stock, movimenti, ordini, fornitori e clienti.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) pm.collectionVariables.set('token', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@gestionale.local\",\n  \"password\": \"Admin123!x\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Config pubblica",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/config"
+          }
+        },
+        {
+          "name": "Register pubblico (VIEWER)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"viewer@example.com\",\n  \"password\": \"Viewer123!x\",\n  \"companyName\": \"Nuova Azienda\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register/public"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prodotti",
+      "item": [
+        {
+          "name": "Lista prodotti",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products"
+          }
+        },
+        {
+          "name": "Crea prodotto",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-001\",\n  \"name\": \"Prodotto demo\",\n  \"unitOfMeasure\": \"pz\",\n  \"category\": \"Generico\"\n}"
+            },
+            "url": "{{baseUrl}}/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Magazzini",
+      "item": [
+        {
+          "name": "Lista magazzini",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/warehouses"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Giacenze",
+      "item": [
+        {
+          "name": "Livelli stock",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/stock"
+          }
+        },
+        {
+          "name": "Sotto scorta",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/stock/low"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Movimenti",
+      "item": [
+        {
+          "name": "Ultimi movimenti",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/movements"
+          }
+        },
+        {
+          "name": "Crea movimento IN",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"warehouseId\": \"UUID_WAREHOUSE\",\n  \"productId\": \"UUID_PRODUCT\",\n  \"type\": \"IN\",\n  \"quantity\": 10,\n  \"reason\": \"PURCHASE\"\n}"
+            },
+            "url": "{{baseUrl}}/movements"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ordini",
+      "item": [
+        {
+          "name": "Lista ordini",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fornitori",
+      "item": [
+        {
+          "name": "Lista fornitori",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/suppliers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clienti",
+      "item": [
+        {
+          "name": "Lista clienti",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/customers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:3000/health"
+          }
+        }
+      ]
+    }
+  ]
+}

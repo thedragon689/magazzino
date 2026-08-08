@@ -2,7 +2,7 @@
  * Script per creare/aggiornare il primo utente ADMIN.
  * Esegui: npm run seed:admin
  * Imposta SEED_ADMIN_EMAIL e SEED_ADMIN_PASSWORD (obbligatori in production).
- * Opzionale: SEED_COMPANY_NAME (default "Default").
+ * Opzionale: SEED_COMPANY_NAME (default "Demo Srl").
  */
 import "dotenv/config";
 import { db, closeDb } from "../src/config/db";
@@ -15,7 +15,7 @@ const DEFAULT_PASSWORD = "Admin123!x";
 
 const EMAIL = process.env.SEED_ADMIN_EMAIL ?? DEFAULT_EMAIL;
 const PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? DEFAULT_PASSWORD;
-const COMPANY_NAME = process.env.SEED_COMPANY_NAME ?? "Default";
+const COMPANY_NAME = process.env.SEED_COMPANY_NAME ?? "Demo Srl";
 const isProd = process.env.NODE_ENV === "production";
 
 async function main() {
